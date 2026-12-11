@@ -7,7 +7,11 @@ export type NormalisedRow = {
   external_id: string | null // Monzo Transaction ID; null for Revolut
   is_transfer: boolean
   raw_category: string | null // Monzo raw category string before mapping; null for Revolut
+  is_pending?: boolean        // Revolut PENDING row — counted in the balance, replaced on the next import
 }
+
+/** external_id prefix that marks a stored pending row (no schema column needed). */
+export const PENDING_EXTERNAL_ID_PREFIX = 'pending:'
 
 export function parseAmount(raw: string): number {
   return parseFloat(raw.replace(/[^0-9.-]/g, ''))

@@ -49,4 +49,8 @@ describe('flagDuplicates', () => {
     const rows = [makeRow(), makeRow({ occurred_on: '2026-09-05', amount: -99 })]
     expect(flagDuplicates(rows, existing)).toEqual([true, false])
   })
+
+  it('never flags a pending row as a duplicate', () => {
+    expect(flagDuplicates([makeRow({ is_pending: true })], existing)).toEqual([false])
+  })
 })

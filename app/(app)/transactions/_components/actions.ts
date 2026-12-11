@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import type { NormalisedRow } from '@/lib/csv/normalize'
+import { PENDING_EXTERNAL_ID_PREFIX } from '@/lib/csv/normalize'
 import { normalise, matchTarget, applyRules } from '@/lib/category-rules'
 import { findTransferPairs } from '@/lib/csv/pair-transfers'
 
@@ -164,7 +165,9 @@ export async function importBatch(
       currency: row.currency,
       description: row.description,
       merchant: row.merchant,
-      external_id: row.external_id,
+      external_id: row.is_pending
+        ? `${PENDING_EXTERNAL_ID_PREFIX}${row.occurred_on}|${row.amount}|${row.description ?? ''}`
+        : row.external_id,
       is_transfer: row.is_transfer,
       transfer_pair_id: null,
       category_id: categoryId,
@@ -179,6 +182,16 @@ export async function importBatch(
     await supabase.from('import_batches').update({ status: 'failed' }).eq('id', batch.id).eq('user_id', user.id)
     return { success: false, error: txError.message }
   }
+
+  // Pending rows from earlier imports of this account are superseded by this file
+  // (they've either completed — and are now in it as completed rows — or are still pending)
+  await supabase
+    .from('transactions')
+    .delete()
+    .eq('account_id', accountId)
+    .eq('user_id', user.id)
+    .like('external_id', `${PENDING_EXTERNAL_ID_PREFIX}%`)
+    .neq('import_batch_id', batch.id)
 
   // Link EXCHANGE / intra-batch transfer pairs via transfer_pair_id
   const { data: transferRows } = await supabase

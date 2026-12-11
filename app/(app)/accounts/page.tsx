@@ -31,7 +31,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
 
   const accountList = accounts ?? []
 
-  // Derive balance for each account from transactions up to asOf date
+  // Derive balance for each account from all transactions (transfers included) up to asOf date
   const balanceEntries = await Promise.all(
     accountList.map(async (account) => {
       const openingDate = account.created_at.split('T')[0]
@@ -39,7 +39,6 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
         .from('transactions')
         .select('amount')
         .eq('account_id', account.id)
-        .eq('is_transfer', false)
         .gt('occurred_on', openingDate)
       if (asOf !== today) query = query.lte('occurred_on', asOf)
       const { data } = await query

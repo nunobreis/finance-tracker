@@ -12,6 +12,7 @@ export function flagDuplicates(
   existing: ExistingTransaction[]
 ): boolean[] {
   return rows.map(row => {
+    if (row.is_pending) return false
     if (row.external_id) {
       // Monzo: exact match on external_id
       return existing.some(e => e.external_id === row.external_id)
