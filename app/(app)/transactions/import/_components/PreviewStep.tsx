@@ -9,6 +9,7 @@ import { findMatchingRule } from '@/lib/category-rules'
 import { getCategoryId, getCategoryDisplayName } from '@/lib/categories-utils'
 import { createClient } from '@/lib/supabase/browser'
 import type { NormalisedRow } from '@/lib/csv/normalize'
+import { PENDING_EXTERNAL_ID_PREFIX } from '@/lib/csv/normalize'
 import type { ExistingTransaction } from '@/lib/csv/dedup'
 import type { Category, CategoryRule } from '@/types/database'
 
@@ -121,7 +122,9 @@ export function PreviewStep({ rows, accountId, categories, rules, onBack, onNext
           setLoading(false)
           return
         }
-        const existing: ExistingTransaction[] = (data ?? []).map(tx => ({
+        const existing: ExistingTransaction[] = (data ?? [])
+          .filter(tx => !tx.external_id?.startsWith(PENDING_EXTERNAL_ID_PREFIX))
+          .map(tx => ({
           occurred_on: tx.occurred_on,
           amount: Number(tx.amount),
           currency: tx.currency,

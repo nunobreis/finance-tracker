@@ -80,13 +80,15 @@ export async function computeNetWorth(
 
   const accountList = accounts ?? []
 
-  // Derive balances by summing non-transfer transactions per account, optionally up to asOf date
+  // Derive balances by summing ALL transactions per account (transfers included —
+  // money moved between own accounts / pots / exchanges really changes each
+  // account's balance; is_transfer only excludes rows from spending totals),
+  // optionally up to asOf date
   const openingDates = Object.fromEntries(accountList.map(a => [a.id, a.created_at.split('T')[0]]))
 
   let txQuery = supabase
     .from('transactions')
     .select('account_id, amount, occurred_on')
-    .eq('is_transfer', false)
     .in('account_id', accountList.map(a => a.id))
 
   if (asOf) txQuery = txQuery.lte('occurred_on', asOf)

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Papa from 'papaparse'
-import { detectFormat } from '@/lib/csv/detect'
+import { detectFormat, detectFileCurrency, suggestAccount, accountMismatch } from '@/lib/csv/detect'
 import { Upload, CheckCircle, XCircle, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Select } from '@/components/ui/Input'
@@ -41,6 +41,9 @@ export function UploadStep({ accounts, recentBatches, onNext }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [records, setRecords] = useState<Record<string, string>[]>([])
+  const [fileCurrency, setFileCurrency] = useState<string | null>(null)
+  const selectedAccount = accounts.find(a => a.id === accountId)
+  const mismatch = format && selectedAccount ? accountMismatch(selectedAccount, format, fileCurrency) : null
   const [confirmingUndoBatchId, setConfirmingUndoBatchId] = useState<string | null>(null)
   const [undoStatus, setUndoStatus] = useState<{ batchId: string; message: string; isError: boolean } | null>(null)
   const [undoingBatchId, setUndoingBatchId] = useState<string | null>(null)
@@ -63,6 +66,10 @@ export function UploadStep({ accounts, recentBatches, onNext }: Props) {
         }
         setFormat(detected)
         setRecords(result.data)
+        const currency = detectFileCurrency(result.data)
+        setFileCurrency(currency)
+        const suggested = suggestAccount(accounts, detected, currency)
+        if (suggested) setAccountId(suggested.id)
       },
       error(err) {
         setError(t('import.parseFailed', { message: err.message }))
@@ -141,6 +148,15 @@ export function UploadStep({ accounts, recentBatches, onNext }: Props) {
             <strong>{fileName}</strong> — {format === 'revolut' ? 'Revolut' : 'Monzo'}{' '}
             format detected · {records.length} rows
           </span>
+        </div>
+      )}
+
+      {mismatch && selectedAccount && format && (
+        <div className="flex items-center gap-2 rounded-xl bg-negative-tint px-4 py-3 text-body-sm text-negative">
+          <XCircle size={16} />
+          {mismatch === 'bank'
+            ? t('import.accountBankMismatch', { bank: format === 'revolut' ? 'Revolut' : 'Monzo', account: selectedAccount.name })
+            : t('import.accountCurrencyMismatch', { fileCurrency: fileCurrency ?? '', account: selectedAccount.name, accountCurrency: selectedAccount.currency })}
         </div>
       )}
 
@@ -225,7 +241,7 @@ export function UploadStep({ accounts, recentBatches, onNext }: Props) {
         variant="primary"
         size="lg"
         fullWidth
-        disabled={!format || !accountId}
+        disabled={!format || !accountId || !!mismatch}
         onClick={() => format && fileName && onNext({ accountId, format, records, fileName })}
       >
         {t('import.continueToMapping')}

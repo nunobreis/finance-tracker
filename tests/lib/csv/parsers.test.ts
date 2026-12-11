@@ -27,9 +27,20 @@ describe('parseRevolut', () => {
     expect(result.raw_category).toBeNull()
   })
 
-  it('skips PENDING transactions', () => {
-    const pending = { ...completedRow, State: 'PENDING' }
-    expect(parseRevolut([pending])).toHaveLength(0)
+  it('keeps PENDING rows, dated by Started Date and flagged pending', () => {
+    const pending = { ...completedRow, State: 'PENDING', 'Completed Date': '', Balance: '' }
+    const [result] = parseRevolut([pending])
+    expect(result.is_pending).toBe(true)
+    expect(result.occurred_on).toBe('2026-09-01')
+    expect(result.amount).toBe(-25.5)
+  })
+
+  it('marks completed rows as not pending', () => {
+    expect(parseRevolut([completedRow])[0].is_pending).toBe(false)
+  })
+
+  it('skips REVERTED transactions', () => {
+    expect(parseRevolut([{ ...completedRow, State: 'REVERTED' }])).toHaveLength(0)
   })
 
   it('skips FAILED transactions', () => {
@@ -47,6 +58,16 @@ describe('parseRevolut', () => {
     const exchange = { ...completedRow, Type: 'EXCHANGE' }
     const [result] = parseRevolut([exchange])
     expect(result.is_transfer).toBe(true)
+  })
+
+  it('deducts the Fee column from the amount', () => {
+    const [result] = parseRevolut([{ ...completedRow, Amount: '-100.00', Fee: '1.50' }])
+    expect(result.amount).toBe(-101.5)
+  })
+
+  it('deducts a fee on an incoming amount too', () => {
+    const [result] = parseRevolut([{ ...completedRow, Amount: '50.00', Fee: '0.25' }])
+    expect(result.amount).toBe(49.75)
   })
 
   it('handles date with only date part (no time)', () => {
@@ -117,5 +138,15 @@ describe('parseMonzo', () => {
     const row = { ...monzoRow, Name: '' }
     const [result] = parseMonzo([row])
     expect(result.merchant).toBe('Waitrose 123')
+  })
+
+  it('treats the human-readable "Pot transfer" type from real exports as a transfer', () => {
+    const [result] = parseMonzo([{ ...monzoRow, Type: 'Pot transfer' }])
+    expect(result.is_transfer).toBe(true)
+  })
+
+  it('does not treat a "Faster payment" as a transfer', () => {
+    const [result] = parseMonzo([{ ...monzoRow, Type: 'Faster payment' }])
+    expect(result.is_transfer).toBe(false)
   })
 })

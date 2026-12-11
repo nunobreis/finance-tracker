@@ -13,7 +13,8 @@ export function parseMonzo(records: Record<string, string>[]): NormalisedRow[] {
   return records.filter(r => r['Date']?.trim()).map(r => {
     const name = r['Name']?.trim() || null
     const description = r['Description']?.trim() || null
-    const type = r['Type']?.trim() ?? ''
+    // Exports say "Pot transfer"; older/API data says "pot_transfer" — compare in one form
+    const type = (r['Type'] ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_')
     return {
       occurred_on: extractDate(r['Date'] ?? ''),
       amount: parseAmount(r['Amount'] ?? '0'),
