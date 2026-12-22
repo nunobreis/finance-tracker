@@ -28,6 +28,14 @@ body {
   --color-disabled-text:    #9CA3AF;
   --color-sheet-handle:     #CBD5E1;
 
+  /* Skeleton placeholder shimmer (see components/ui/Skeleton.tsx) */
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes shimmer {
+    from { translate: -100% 0; }
+    to   { translate: 100% 0; }
+  }
+
   /* Layout geometry */
   --tabbar-h: 80px; /* TabBar h-16 (64px) + 16px bottom offset */
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { SplashScreen } from './SplashScreen'
@@ -25,15 +25,23 @@ export function BootMarker() {
  * - Cold start (first load, reload, opening the app from the home screen): the full
  *   brand splash over the whole screen, so you never see a blank light page while
  *   the first page's data loads.
- * - Later in-app navigation: the small spinner, so switching tabs stays light.
+ * - Later in-app navigation: the route's skeleton (`fallback`), so the screen keeps
+ *   its shape while data loads. Without a `fallback`, a small spinner.
  *
  * On a cold start this fallback is server-rendered and then hydrated; `booted` is
  * still false at that point (BootMarker's effect hasn't run), so the client's first
  * render matches the server's. On later navigations the fallback mounts fresh on the
  * client with `booted` already true.
  */
-export function PageLoading() {
+export function PageLoading({ fallback }: { fallback?: ReactNode }) {
   const [coldStart] = useState(() => !booted)
   const t = useTranslations('Common')
-  return coldStart ? <SplashScreen overlay label={t('loading')} /> : <LoadingSpinner />
+  if (coldStart) return <SplashScreen overlay label={t('loading')} />
+  if (!fallback) return <LoadingSpinner />
+  return (
+    <div role="status" className="flex min-w-0 flex-1 flex-col">
+      <span className="sr-only">{t('loading')}</span>
+      {fallback}
+    </div>
+  )
 }
