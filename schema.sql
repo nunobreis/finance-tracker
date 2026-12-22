@@ -148,6 +148,25 @@ create table net_worth_snapshots (
   unique (user_id, snapshot_date)
 );
 
+-- ========== Functions ==========
+-- Transaction total per account, used for balances. See lib/account-balances.ts.
+create or replace function public.account_balances(as_of date default null)
+returns table (account_id uuid, tx_sum numeric)
+language sql
+stable
+security invoker  -- row level security applies to the caller
+set search_path = ''
+as $$
+  select a.id, coalesce(sum(t.amount), 0)
+  from public.accounts a
+  left join public.transactions t
+    on t.account_id = a.id
+    -- only what happened after the day the account (and its opening balance) was added
+    and t.occurred_on > (a.created_at at time zone 'UTC')::date
+    and (as_of is null or t.occurred_on <= as_of)
+  group by a.id
+$$;
+
 -- ========== Row Level Security ==========
 do $$
 declare t text;

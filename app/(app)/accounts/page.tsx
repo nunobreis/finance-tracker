@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { getTranslations, getLocale } from 'next-intl/server'
 import { createClient } from '@/lib/supabase/server'
+import { getAccountTxSums, toBalances } from '@/lib/account-balances'
 import { getRate } from '@/lib/exchange-rates'
 import { getReportingCurrency, getReportingRate } from '@/lib/reporting-currency'
 import { ScreenHero } from '@/components/layout/ScreenHero'
@@ -31,22 +32,9 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
 
   const accountList = accounts ?? []
 
-  // Derive balance for each account from all transactions (transfers included) up to asOf date
-  const balanceEntries = await Promise.all(
-    accountList.map(async (account) => {
-      const openingDate = account.created_at.split('T')[0]
-      let query = supabase
-        .from('transactions')
-        .select('amount')
-        .eq('account_id', account.id)
-        .gt('occurred_on', openingDate)
-      if (asOf !== today) query = query.lte('occurred_on', asOf)
-      const { data } = await query
-      const txSum = (data ?? []).reduce((sum, tx) => sum + Number(tx.amount), 0)
-      return [account.id, Number(account.opening_balance) + txSum] as [string, number]
-    })
-  )
-  const balances = Object.fromEntries(balanceEntries)
+  // Today's view counts every transaction; an earlier date stops there
+  const sums = await getAccountTxSums(supabase, asOf !== today ? asOf : undefined)
+  const balances = toBalances(accountList, sums)
   const gbpToEur = await getRate('GBP', 'EUR')
 
   const totalEur = accountList.reduce((sum, a) => {

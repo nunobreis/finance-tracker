@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getAccountTxSums, toBalances } from '@/lib/account-balances'
 import { getRate } from '@/lib/exchange-rates'
 
 export type AccountBalance = {
@@ -99,37 +100,18 @@ export async function computeNetWorth(
   // Fetch active accounts
   const { data: accounts } = await supabase
     .from('accounts')
-    .select('id, name, currency, opening_balance, created_at')
+    .select('id, name, currency, opening_balance')
     .eq('is_active', true)
 
   const accountList = accounts ?? []
 
-  // Derive balances by summing ALL transactions per account (transfers included —
-  // money moved between own accounts / pots / exchanges really changes each
-  // account's balance; is_transfer only excludes rows from spending totals),
-  // optionally up to asOf date
-  const openingDates = Object.fromEntries(accountList.map(a => [a.id, a.created_at.split('T')[0]]))
-
-  let txQuery = supabase
-    .from('transactions')
-    .select('account_id, amount, occurred_on')
-    .in('account_id', accountList.map(a => a.id))
-
-  if (asOf) txQuery = txQuery.lte('occurred_on', asOf)
-
-  const { data: txData } = await txQuery
-
-  const balanceMap: Record<string, number> = {}
-  for (const tx of txData ?? []) {
-    if (tx.occurred_on <= openingDates[tx.account_id]) continue
-    balanceMap[tx.account_id] = (balanceMap[tx.account_id] ?? 0) + Number(tx.amount)
-  }
+  const balances = toBalances(accountList, await getAccountTxSums(supabase, asOf))
 
   const accountBalances: AccountBalance[] = accountList.map(a => ({
     id: a.id,
     name: a.name,
     currency: a.currency,
-    balance: Number(a.opening_balance ?? 0) + (balanceMap[a.id] ?? 0),
+    balance: balances[a.id],
   }))
 
   // Fetch holdings, each with its latest price, in one request: the embedded

@@ -30,6 +30,7 @@ describe('computeNetWorth holdings query', () => {
     const rows = [holding('a', [{ price: '10' }]), holding('b', [{ price: '5' }]), holding('c', [])]
     const supabase = {
       auth: { getUser: async () => ({ data: { user: null } }) },
+      rpc: async () => ({ data: [], error: null }),
       from(table: string) {
         tables.push(table)
         const data = table === 'holdings' ? rows : []
@@ -59,6 +60,7 @@ describe('computeNetWorth when holdings fail to load', () => {
   it('throws instead of saving a snapshot without investments', async () => {
     const upsert = vi.fn()
     const supabase = {
+      rpc: async () => ({ data: [], error: null }),
       from(table: string) {
         const result = table === 'holdings' ? { data: null, error: { message: 'boom' } } : { data: [] }
         const query: Record<string, unknown> = {
