@@ -37,6 +37,30 @@ export type NetWorthBreakdown = {
   holdings: HoldingBreakdownItem[]
 }
 
+export type HoldingWithLatestPrice = {
+  id: string
+  symbol: string
+  currency: string
+  quantity: number | string
+  /** Newest first, at most one row. */
+  holding_price_history: Array<{ price: number | string }> | null
+}
+
+/** Holdings with no price yet are left out of net worth. */
+export function toHoldingValues(rows: HoldingWithLatestPrice[]): HoldingValueInput[] {
+  return rows.flatMap(h => {
+    const latest = h.holding_price_history?.[0]
+    if (!latest) return []
+    return [{
+      id: h.id,
+      symbol: h.symbol,
+      currency: h.currency,
+      latestPrice: Number(latest.price),
+      quantity: Number(h.quantity),
+    }]
+  })
+}
+
 export function aggregateNetWorth(
   accountBalances: AccountBalance[],
   holdingValues: HoldingValueInput[],
@@ -108,31 +132,18 @@ export async function computeNetWorth(
     balance: Number(a.opening_balance ?? 0) + (balanceMap[a.id] ?? 0),
   }))
 
-  // Fetch holdings with latest price
-  const { data: holdingsData } = await supabase
+  // Fetch holdings, each with its latest price, in one request: the embedded
+  // order + limit apply per holding (no query per holding)
+  const { data: holdingsData, error: holdingsError } = await supabase
     .from('holdings')
-    .select('id, symbol, currency, quantity')
+    .select('id, symbol, currency, quantity, holding_price_history(price, price_date)')
+    .order('price_date', { referencedTable: 'holding_price_history', ascending: false })
+    .limit(1, { referencedTable: 'holding_price_history' })
 
-  const holdingValues: HoldingValueInput[] = []
-  for (const h of holdingsData ?? []) {
-    const { data: priceRow } = await supabase
-      .from('holding_price_history')
-      .select('price')
-      .eq('holding_id', h.id)
-      .order('price_date', { ascending: false })
-      .limit(1)
-      .single()
+  // Fail loudly: carrying on would save a snapshot with every investment missing
+  if (holdingsError) throw new Error(`Could not load holdings: ${holdingsError.message}`)
 
-    if (priceRow) {
-      holdingValues.push({
-        id: h.id,
-        symbol: h.symbol,
-        currency: h.currency,
-        latestPrice: Number(priceRow.price),
-        quantity: Number(h.quantity),
-      })
-    }
-  }
+  const holdingValues = toHoldingValues((holdingsData ?? []) as HoldingWithLatestPrice[])
 
   // Build rate map for all unique non-EUR currencies
   const currencies = new Set([
