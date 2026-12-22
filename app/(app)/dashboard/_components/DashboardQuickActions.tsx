@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Plus, Upload, ArrowLeftRight, Receipt } from 'lucide-react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { QuickAction } from '@/components/ui/QuickAction'
 import { AddTransactionDrawer } from '@/app/(app)/transactions/_components/AddTransactionDrawer'
@@ -15,6 +16,7 @@ type Props = {
 
 export function DashboardQuickActions({ accounts, categories }: Props) {
   const t = useTranslations('Dashboard')
+  const gate = useOfflineGate()
   const [txDrawerOpen, setTxDrawerOpen] = useState(false)
   const [defaultTransfer, setDefaultTransfer] = useState(false)
   const [billDrawerOpen, setBillDrawerOpen] = useState(false)
@@ -31,7 +33,8 @@ export function DashboardQuickActions({ accounts, categories }: Props) {
           icon={Plus}
           label={t('quickAdd')}
           variant="primary"
-          onClick={() => openTransaction(false)}
+          onClick={gate.run(() => openTransaction(false))}
+          dimmed={gate.offline}
         />
         <QuickAction
           icon={Upload}
@@ -43,13 +46,15 @@ export function DashboardQuickActions({ accounts, categories }: Props) {
           icon={ArrowLeftRight}
           label={t('quickTransfer')}
           variant="glass"
-          onClick={() => openTransaction(true)}
+          onClick={gate.run(() => openTransaction(true))}
+          dimmed={gate.offline}
         />
         <QuickAction
           icon={Receipt}
           label={t('quickAddBill')}
           variant="glass"
-          onClick={() => setBillDrawerOpen(true)}
+          onClick={gate.run(() => setBillDrawerOpen(true))}
+          dimmed={gate.offline}
         />
       </div>
 

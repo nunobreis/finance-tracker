@@ -564,5 +564,17 @@
     "ruleAddFailed": "Couldn't add the rule.",
     "ruleDeleteFailed": "Couldn't delete the rule.",
     "ruleUpdateFailed": "Couldn't update the rule."
+  },
+  "Offline": {
+    "banner": "Offline",
+    "bannerWithTime": "Offline · showing data from {time}",
+    "changesDisabled": "You're offline — changes are disabled.",
+    "title": "You're offline",
+    "body": "This page hasn't been saved on this device yet. Norte will reconnect automatically.",
+    "retry": "Try again",
+    "updated": "Norte was updated.",
+    "reload": "Reload",
+    "signOutFailed": "Couldn't sign out. Reload and try again.",
+    "signOutOffline": "Saved pages were removed. You're still signed in: sign out again when you're back online."
   }
 }

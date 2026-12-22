@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useTransition } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { ArrowLeftRight, Loader2 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -131,6 +132,7 @@ export function TransactionTable({
   const tCommon = useTranslations('Common')
   const tToast = useTranslations('Toast')
   const toast = useToast()
+  const gate = useOfflineGate()
   const { transactions: pendingRows, markTotalsPending } = useOptimisticStore()
 
   const [prompt, setPrompt] = useState<Prompt | null>(null)
@@ -213,6 +215,7 @@ export function TransactionTable({
   }
 
   async function handleChangeCategory(tx: TxWithRelations, categoryId: string | null) {
+    if (gate.blocked()) return
     haptic('tap')
     setPrompt(null)
     const done = addPatch({ type: 'category', id: tx.id, categoryId })
@@ -228,6 +231,7 @@ export function TransactionTable({
   }
 
   async function handleToggleTransfer(txId: string, currentIsTransfer: boolean) {
+    if (gate.blocked()) return
     haptic('tap')
     const next = !currentIsTransfer
     const done = addPatch({ type: 'transfer', id: txId, isTransfer: next })
@@ -271,7 +275,8 @@ export function TransactionTable({
           <Button
             size="sm"
             variant="primary"
-            onClick={handleCreateRule}
+            onClick={gate.run(handleCreateRule)}
+            aria-disabled={gate.offline || undefined}
             disabled={rulePending}
           >
             {rulePending && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
@@ -312,7 +317,7 @@ export function TransactionTable({
       {batchConfirm ? (
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-caption text-negative">{tTx('undoBatchConfirm', { count: latestBatch.row_count ?? 0 })}</span>
-          <Button size="sm" variant="danger" onClick={handleUndoBatch} disabled={batchPending}>
+          <Button size="sm" variant="danger" onClick={gate.run(handleUndoBatch)} aria-disabled={gate.offline || undefined} disabled={batchPending}>
             {tTx('undoBatch')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setBatchConfirm(false)} disabled={batchPending}>
@@ -320,7 +325,7 @@ export function TransactionTable({
           </Button>
         </div>
       ) : (
-        <Button size="sm" variant="ghost" className="shrink-0 text-teal" onClick={handleUndoBatch} disabled={batchPending}>
+        <Button size="sm" variant="ghost" className="shrink-0 text-teal" onClick={gate.run(handleUndoBatch)} aria-disabled={gate.offline || undefined} disabled={batchPending}>
           {tTx('undoBatch')}
         </Button>
       )}
@@ -408,6 +413,7 @@ export function TransactionTable({
                     <button
                       type="button"
                       onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
+                      aria-disabled={gate.offline || undefined}
                       title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
                       className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold text-text-secondary hover:bg-separator-subtle"
                     >
@@ -556,6 +562,7 @@ export function TransactionTable({
                           <button
                             type="button"
                             onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
+                      aria-disabled={gate.offline || undefined}
                             title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
                             className="inline-flex items-center justify-center rounded-lg p-1.5 text-text-secondary hover:bg-separator-subtle hover:text-ink"
                           >

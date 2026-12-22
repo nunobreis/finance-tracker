@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import type { Category } from '@/types/database'
 import { getCategoryDisplayName } from '@/lib/categories-utils'
@@ -17,6 +18,7 @@ type Props = {
 export function CategoryCell({ categoryId, categoryName, categories, onChange, onEditStart }: Props) {
   const t = useTranslations('Transactions')
   const tCat = useTranslations('Categories')
+  const gate = useOfflineGate()
   const [editing, setEditing] = useState(false)
   // Set by a pick, so the chip pops for a change but not when the list first shows
   const [popped, setPopped] = useState(false)
@@ -24,7 +26,8 @@ export function CategoryCell({ categoryId, categoryName, categories, onChange, o
   if (!editing) {
     return (
       <button
-        onClick={() => { onEditStart(); setEditing(true) }}
+        onClick={gate.run(() => { onEditStart(); setEditing(true) })}
+        aria-disabled={gate.offline || undefined}
         onAnimationEnd={() => setPopped(false)}
         className={cn(
           'inline-flex items-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors',

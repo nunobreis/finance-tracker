@@ -8,6 +8,8 @@ type Props = {
   variant?: 'primary' | 'glass'
   href?: string
   onClick?: () => void
+  /** Looks disabled but still takes the tap, so `onClick` can say why. */
+  dimmed?: boolean
 }
 
 export function QuickAction({
@@ -16,6 +18,7 @@ export function QuickAction({
   variant = 'glass',
   href,
   onClick,
+  dimmed,
 }: Props) {
   const circleClass = cn(
     'flex h-14 w-14 items-center justify-center rounded-full transition-transform group-active:scale-95',
@@ -50,6 +53,7 @@ export function QuickAction({
     <button
       type="button"
       onClick={onClick}
+      aria-disabled={dimmed || undefined}
       className="press group flex min-w-16 flex-col items-center justify-center gap-2 cursor-pointer"
     >
       {content}

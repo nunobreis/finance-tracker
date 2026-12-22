@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useActionState } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Plus } from 'lucide-react'
 import { Drawer } from '@/components/ui/Drawer'
@@ -14,12 +15,14 @@ export function AddAccountDrawer() {
   const [isOpen, setIsOpen] = useState(false)
   const [state, formAction] = useActionState(createAccount, initialState)
   const t = useTranslations('Accounts')
+  const gate = useOfflineGate()
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setIsOpen(true)}
+        onClick={gate.run(() => setIsOpen(true))}
+        aria-disabled={gate.offline || undefined}
         className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-3.5 text-caption font-semibold text-white transition-colors hover:bg-teal-deep cursor-pointer"
       >
         <Plus size={14} />
@@ -32,7 +35,7 @@ export function AddAccountDrawer() {
             {state.error}
           </div>
         )}
-        <form action={formAction} className="flex flex-col gap-3.5">
+        <form action={formAction} onSubmit={gate.onSubmit} className="flex flex-col gap-3.5">
           <Input
             name="name"
             required
@@ -94,7 +97,7 @@ export function AddAccountDrawer() {
           </div>
 
           <div className="pt-1">
-            <Button type="submit" variant="primary" size="lg" fullWidth>
+            <Button type="submit" aria-disabled={gate.offline || undefined} variant="primary" size="lg" fullWidth>
               {t('createAccount')}
             </Button>
           </div>

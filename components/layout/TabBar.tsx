@@ -19,7 +19,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { signOut } from '@/app/(auth)/login/actions'
+import { SignOutForm } from '@/components/pwa/SignOutForm'
 import { cn } from '@/lib/utils'
 import { HapticTap } from '@/components/haptics/HapticTap'
 import { haptic } from '@/lib/haptics'
@@ -213,7 +213,7 @@ export function TabBar() {
 
           <div className="my-2 h-px w-full bg-separator-subtle" />
 
-          <form action={signOut}>
+          <SignOutForm>
             <button
               type="submit"
               className="flex w-full items-center justify-between rounded-2xl px-3 py-2.5 text-negative transition-colors hover:bg-negative-tint/50 cursor-pointer"
@@ -225,7 +225,7 @@ export function TabBar() {
                 <span className="text-body font-semibold text-negative">{t('signOut')}</span>
               </div>
             </button>
-          </form>
+          </SignOutForm>
         </div>
       </BottomSheet>
     </>

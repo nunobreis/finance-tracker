@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -17,6 +18,7 @@ type Props = {
 
 export function SettingsForm({ reportingCurrency, locale, haptics }: Props) {
   const t = useTranslations('Settings')
+  const gate = useOfflineGate()
   const [state, formAction, isPending] = useActionState(saveSettings, initialState)
 
   return (
@@ -34,7 +36,7 @@ export function SettingsForm({ reportingCurrency, locale, haptics }: Props) {
         </div>
       )}
 
-      <form action={formAction} className="flex flex-col gap-4">
+      <form action={formAction} onSubmit={gate.onSubmit} className="flex flex-col gap-4">
         <Select
           label={t('reportingCurrency')}
           name="reporting_currency"
@@ -63,7 +65,7 @@ export function SettingsForm({ reportingCurrency, locale, haptics }: Props) {
         </label>
 
         <div className="pt-1">
-          <Button type="submit" size="md" disabled={isPending} aria-busy={isPending}>
+          <Button type="submit" size="md" aria-disabled={gate.offline || undefined} disabled={isPending} aria-busy={isPending}>
             {isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {t('save')}
           </Button>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations, useLocale } from 'next-intl'
 import { useToast } from '@/components/ui/Toast'
 import { runAction } from '@/lib/run-action'
@@ -54,6 +55,7 @@ export function BillsTable({
   const locale = useLocale()
   const tToast = useTranslations('Toast')
   const toast = useToast()
+  const gate = useOfflineGate()
   const [bills, addPaid] = useOptimisticChanges(savedBills, applyPaid<RecurringBill>)
 
   // No Retry on failure: paying twice would skip a period
@@ -75,6 +77,7 @@ export function BillsTable({
     })
 
   async function handlePay(bill: RecurringBill) {
+    if (gate.blocked()) return
     setPaid(bill.id, true)
     const done = addPaid({ id: bill.id, from: bill.next_due_on })
     const { ok } = await runAction(() => markBillPaid(bill.id))

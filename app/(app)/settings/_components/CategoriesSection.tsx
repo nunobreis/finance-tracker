@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -14,6 +15,7 @@ type Props = { categories: Category[] }
 
 export function CategoriesSection({ categories }: Props) {
   const t = useTranslations('Categories')
+  const gate = useOfflineGate()
   const tCat = t  // same namespace — getCategoryDisplayName uses 'systemNames.*' under 'Categories'
   const [state, formAction, isPending] = useActionState(updateCategoryTaxFields, {})
 
@@ -24,7 +26,7 @@ export function CategoriesSection({ categories }: Props) {
     <div className="rounded-[20px] border border-separator/80 bg-canvas lg:bg-surface p-6 shadow-xs">
       <h2 className="mb-5 text-body font-bold text-ink lg:text-h2">{t('title')}</h2>
 
-      <form action={formAction} className="flex flex-col gap-6">
+      <form action={formAction} onSubmit={gate.onSubmit} className="flex flex-col gap-6">
         {/* Mobile: cards (< lg) */}
         <div className="flex flex-col gap-3 lg:hidden">
           {expenseCategories.map(cat => (
@@ -139,6 +141,7 @@ export function CategoriesSection({ categories }: Props) {
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="submit"
+            aria-disabled={gate.offline || undefined}
             size="md"
             disabled={isPending}
             aria-busy={isPending}

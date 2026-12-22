@@ -1,5 +1,6 @@
 'use client'
 
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations, useLocale } from 'next-intl'
 import { useToast } from '@/components/ui/Toast'
 import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
@@ -41,12 +42,14 @@ export function HoldingsTable({
   const locale = useLocale()
   const tToast = useTranslations('Toast')
   const toast = useToast()
+  const gate = useOfflineGate()
   const { markTotalsPending } = useOptimisticStore()
   const [rows, remove] = useOptimisticChanges(savedRows, removeHolding<HoldingRow>)
 
   const [leaving, setLeaving] = useState<string | null>(null)
 
   async function handleDelete(holdingId: string) {
+    if (gate.blocked()) return
     setLeaving(holdingId)
     const totalsDone = markTotalsPending()
     const saving = runAction(() => deleteHolding(holdingId))

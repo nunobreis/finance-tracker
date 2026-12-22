@@ -2,6 +2,7 @@
 
 import { useState, useActionState } from 'react'
 import { Plus, Pencil } from 'lucide-react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Drawer } from '@/components/ui/Drawer'
 import { Input, Select } from '@/components/ui/Input'
@@ -33,6 +34,7 @@ export function AddBillDrawer({
 }: Props) {
   const t = useTranslations('RecurringBills')
   const tCat = useTranslations('Categories')
+  const gate = useOfflineGate()
   const isControlled = controlledOpen !== undefined
   const [internalOpen, setInternalOpen] = useState(false)
   const isOpen = isControlled ? controlledOpen : internalOpen
@@ -61,7 +63,8 @@ export function AddBillDrawer({
       {!hideTrigger && (trigger === 'button' ? (
         <button
           type="button"
-          onClick={handleOpen}
+          onClick={gate.run(handleOpen)}
+          aria-disabled={gate.offline || undefined}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-teal px-3.5 text-caption font-semibold text-white transition-colors hover:bg-teal-deep cursor-pointer"
         >
           <Plus size={14} />
@@ -70,7 +73,8 @@ export function AddBillDrawer({
       ) : (
         <button
           type="button"
-          onClick={handleOpen}
+          onClick={gate.run(handleOpen)}
+          aria-disabled={gate.offline || undefined}
           className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-teal cursor-pointer"
           aria-label={t('editBill')}
         >
@@ -88,7 +92,7 @@ export function AddBillDrawer({
             {state.error}
           </div>
         )}
-        <form action={formAction} className="flex flex-col gap-3.5">
+        <form action={formAction} onSubmit={gate.onSubmit} className="flex flex-col gap-3.5">
           {prefill && <input type="hidden" name="id" value={prefill.id} />}
 
           <Input
@@ -179,7 +183,7 @@ export function AddBillDrawer({
           />
 
           <div className="pt-1">
-            <Button type="submit" variant="primary" size="lg" fullWidth>
+            <Button type="submit" aria-disabled={gate.offline || undefined} variant="primary" size="lg" fullWidth>
               {prefill ? t('editBill') : t('addBill')}
             </Button>
           </div>

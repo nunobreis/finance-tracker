@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { NorteSplash } from './NorteSplash'
 
@@ -6,10 +7,12 @@ type Props = {
   label: string
   /** Cover the whole viewport (app shell and tab bar included) instead of flowing in the page. */
   overlay?: boolean
+  /** Shown in place of the spinner. */
+  children?: ReactNode
 }
 
 /** Full-screen brand splash: the Norte gradient, logo + wordmark, and a quiet spinner. */
-export function SplashScreen({ label, overlay = false }: Props) {
+export function SplashScreen({ label, overlay = false, children }: Props) {
   return (
     <div
       role="status"
@@ -20,11 +23,15 @@ export function SplashScreen({ label, overlay = false }: Props) {
       )}
     >
       <NorteSplash />
-      <div
-        aria-hidden="true"
-        className="h-6 w-6 animate-spin rounded-full border-[3px] border-glass-20 border-t-white motion-reduce:animate-none"
-      />
-      <span className="sr-only">{label}</span>
+      {children ?? (
+        <>
+          <div
+            aria-hidden="true"
+            className="h-6 w-6 animate-spin rounded-full border-[3px] border-glass-20 border-t-white motion-reduce:animate-none"
+          />
+          <span className="sr-only">{label}</span>
+        </>
+      )}
     </div>
   )
 }

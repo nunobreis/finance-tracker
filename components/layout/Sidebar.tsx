@@ -15,7 +15,7 @@ import {
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { NavItem } from './NavItem'
-import { signOut } from '@/app/(auth)/login/actions'
+import { SignOutForm } from '@/components/pwa/SignOutForm'
 
 export function Sidebar() {
   const t = useTranslations('Nav')
@@ -71,7 +71,7 @@ export function Sidebar() {
             </li>
           ))}
           <li>
-            <form action={signOut}>
+            <SignOutForm>
               <button
                 type="submit"
                 className="group flex h-[42px] w-full items-center gap-2.5 rounded-full border border-transparent px-3 text-body-sm font-medium text-glass-60 transition-colors hover:bg-glass-08 hover:text-white cursor-pointer"
@@ -79,7 +79,7 @@ export function Sidebar() {
                 <LogOut size={18} className="shrink-0 text-glass-60 transition-colors group-hover:text-white" />
                 <span className="truncate">{t('signOut')}</span>
               </button>
-            </form>
+            </SignOutForm>
           </li>
         </ul>
       </div>

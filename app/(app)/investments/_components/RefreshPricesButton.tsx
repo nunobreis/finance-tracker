@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { refreshPrices } from '../actions'
 import { cn } from '@/lib/utils'
@@ -12,6 +13,7 @@ type Props = {
 
 export function RefreshPricesButton({ variant = 'default' }: Props) {
   const t = useTranslations('Investments')
+  const gate = useOfflineGate()
   const [loading, setLoading] = useState(false)
 
   async function handleRefresh() {
@@ -23,7 +25,8 @@ export function RefreshPricesButton({ variant = 'default' }: Props) {
   return (
     <button
       type="button"
-      onClick={handleRefresh}
+      onClick={gate.run(handleRefresh)}
+      aria-disabled={gate.offline || undefined}
       disabled={loading}
       className={cn(
         'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full text-caption font-semibold transition-colors disabled:opacity-50 cursor-pointer',

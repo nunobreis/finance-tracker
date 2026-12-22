@@ -6,6 +6,7 @@
  * from the page header). Changes confined to one list are kept in that list.
  */
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { useToast } from '@/components/ui/Toast'
 import { runAction } from '@/lib/run-action'
@@ -53,21 +54,25 @@ export const useOptimisticStore = () => useContext(OptimisticContext)
 export function OptimisticProvider({ children }: { children: ReactNode }) {
   const t = useTranslations('Toast')
   const toast = useToast()
+  const gate = useOfflineGate()
   const [state, add] = useOptimisticChanges(EMPTY, reduce)
 
   const submitTransaction = useCallback(
     async function submit(formData: FormData) {
+      // Reached from Retry: keep the toast, it holds what was entered
+      if (gate.blocked()) return toast.error(t('transactionFailed'), { retry: () => submit(formData) })
       const done = add({ type: 'transactions', rows: pendingFromFormData(formData) })
       const { ok } = await runAction(() => createTransaction(null, formData))
       done()
       // Retrying reuses the same ids, so a row that did reach the server isn't added twice
       if (!ok) toast.error(t('transactionFailed'), { retry: () => submit(formData) })
     },
-    [add, t, toast],
+    [add, gate, t, toast],
   )
 
   const saveBudget = useCallback(
     async function submit(formData: FormData) {
+      if (gate.blocked()) return toast.error(t('budgetFailed'), { retry: () => submit(formData) })
       const done = add({
         type: 'budget',
         change: {
@@ -80,7 +85,7 @@ export function OptimisticProvider({ children }: { children: ReactNode }) {
       done()
       if (!ok) toast.error(t('budgetFailed'), { retry: () => submit(formData) })
     },
-    [add, t, toast],
+    [add, gate, t, toast],
   )
 
   const markTotalsPending = useCallback(() => add({ type: 'totals' }), [add])

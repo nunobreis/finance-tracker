@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Papa from 'papaparse'
 import { detectFormat, detectFileCurrency, suggestAccount, accountMismatch } from '@/lib/csv/detect'
 import { Upload, CheckCircle, XCircle, Trash2 } from 'lucide-react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Select } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
@@ -32,6 +33,7 @@ type Props = {
 
 export function UploadStep({ accounts, recentBatches, onNext }: Props) {
   const t = useTranslations('Transactions')
+  const gate = useOfflineGate()
   const searchParams = useSearchParams()
   const router = useRouter()
   const preselected = searchParams.get('account')
@@ -207,7 +209,8 @@ export function UploadStep({ accounts, recentBatches, onNext }: Props) {
                         variant="danger"
                         size="sm"
                         disabled={isUndoing}
-                        onClick={() => handleUndoBatch(batch.id)}
+                        onClick={gate.run(() => handleUndoBatch(batch.id))}
+                        aria-disabled={gate.offline || undefined}
                       >
                         {isUndoing ? '…' : t('import.undoBatch')}
                       </Button>
@@ -242,7 +245,8 @@ export function UploadStep({ accounts, recentBatches, onNext }: Props) {
         size="lg"
         fullWidth
         disabled={!format || !accountId || !!mismatch}
-        onClick={() => format && fileName && onNext({ accountId, format, records, fileName })}
+        onClick={gate.run(() => format && fileName && onNext({ accountId, format, records, fileName }))}
+        aria-disabled={gate.offline || undefined}
       >
         {t('import.continueToMapping')}
       </Button>

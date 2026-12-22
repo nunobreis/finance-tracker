@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Manrope } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
+import { PwaRegister } from '@/components/pwa/PwaRegister'
 import './globals.css'
 
 const manrope = Manrope({
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
            Actual light content areas set their own bg-canvas/bg-surface. */}
       <body className={`${manrope.className} bg-ink text-ink antialiased`}>
         <NextIntlClientProvider messages={messages}>
+          <PwaRegister />
           {children}
         </NextIntlClientProvider>
       </body>
