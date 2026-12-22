@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -11,6 +12,7 @@ const initialState: { error?: string; success?: string } = {}
 
 export function ChangePasswordForm() {
   const t = useTranslations('Account')
+  const gate = useOfflineGate()
   const [state, formAction, isPending] = useActionState(changePassword, initialState)
 
   return (
@@ -28,7 +30,7 @@ export function ChangePasswordForm() {
         </div>
       )}
 
-      <form action={formAction} className="flex flex-col gap-4">
+      <form action={formAction} onSubmit={gate.onSubmit} className="flex flex-col gap-4">
         <Input
           label={t('newPassword')}
           name="password"
@@ -46,7 +48,7 @@ export function ChangePasswordForm() {
           placeholder={t('confirmPasswordPlaceholder')}
         />
         <div className="pt-1">
-          <Button type="submit" size="md" disabled={isPending} aria-busy={isPending}>
+          <Button type="submit" size="md" aria-disabled={gate.offline || undefined} disabled={isPending} aria-busy={isPending}>
             {isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {t('updatePassword')}
           </Button>

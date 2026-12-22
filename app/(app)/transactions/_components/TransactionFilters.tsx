@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { useCallback, useTransition, useState, useEffect, useRef } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Search, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -43,6 +44,7 @@ export function TransactionFilters({
   const t = useTranslations('Transactions')
   const tCat = useTranslations('Categories')
   const tCR = useTranslations('CategoryRules')
+  const gate = useOfflineGate()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -277,7 +279,8 @@ export function TransactionFilters({
           <Button
             size="sm"
             variant="secondary"
-            onClick={onRerunRules}
+            onClick={gate.run(onRerunRules)}
+            aria-disabled={gate.offline || undefined}
             disabled={rerunPending}
             className="shrink-0"
           >

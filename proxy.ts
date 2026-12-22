@@ -49,8 +49,11 @@ export async function proxy(request: NextRequest) {
   return supabaseResponse
 }
 
+// Also exempt, exactly: the service worker, the web manifest and the offline page. They
+// hold no user data, and a redirect to /login would break the worker's updates.
+// Icons and splash images are covered by the image extensions.
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw\\.js$|manifest\\.webmanifest$|offline$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

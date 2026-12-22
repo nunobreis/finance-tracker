@@ -3,22 +3,29 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { cn } from '@/lib/utils'
 
-type ToastItem = { id: number; message: string; retry?: () => void }
+type ToastAction = { label: string; run: () => void }
 
-type ToastApi = { error: (message: string, options?: { retry?: () => void }) => void }
+type ToastItem = { id: number; message: string; tone: 'error' | 'info'; key?: string; action?: ToastAction }
 
-const ToastContext = createContext<ToastApi>({ error: () => {} })
+type ToastApi = {
+  error: (message: string, options?: { retry?: () => void }) => void
+  /** `key` replaces an earlier toast with the same key instead of stacking. */
+  info: (message: string, options?: { key?: string; action?: ToastAction }) => void
+}
+
+const ToastContext = createContext<ToastApi>({ error: () => {}, info: () => {} })
 
 export const useToast = () => useContext(ToastContext)
 
 const MAX_VISIBLE = 3
 const DISMISS_AFTER_MS = 5000
 
-/** Drops the oldest plain toasts over the limit. Ones offering Retry are never dropped. */
+/** Drops the oldest plain toasts over the limit. Ones offering an action are never dropped. */
 function trim(list: ToastItem[]) {
   let excess = list.length - MAX_VISIBLE
-  return list.filter(t => excess <= 0 || t.retry || !excess--)
+  return list.filter(t => excess <= 0 || t.action || !excess--)
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -28,14 +35,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const dismiss = useCallback((id: number) => setToasts(list => list.filter(x => x.id !== id)), [])
 
-  const api = useMemo<ToastApi>(() => ({
-    error(message, options) {
+  const api = useMemo<ToastApi>(() => {
+    function show(toast: Omit<ToastItem, 'id'>) {
       const id = ++nextId.current
-      setToasts(list => trim([...list, { id, message, retry: options?.retry }]))
-      // A toast offering Retry stays until dealt with: it is the only copy of what was entered
-      if (!options?.retry) setTimeout(() => dismiss(id), DISMISS_AFTER_MS)
-    },
-  }), [dismiss])
+      setToasts(list => trim([...list.filter(x => !toast.key || x.key !== toast.key), { ...toast, id }]))
+      // A toast offering an action stays until dealt with: for Retry, it is the only copy
+      // of what was entered
+      if (!toast.action) setTimeout(() => dismiss(id), DISMISS_AFTER_MS)
+    }
+    return {
+      error: (message, options) =>
+        show({ message, tone: 'error', action: options?.retry && { label: t('retry'), run: options.retry } }),
+      info: (message, options) => show({ message, tone: 'info', ...options }),
+    }
+  }, [dismiss, t])
 
   return (
     <ToastContext.Provider value={api}>
@@ -48,16 +61,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map(toast => (
           <div
             key={toast.id}
-            className="shake pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-body-sm font-medium text-white shadow-lg"
+            className={cn(toast.tone === 'error' && 'shake', 'pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-body-sm font-medium text-white shadow-lg')}
           >
             <span className="min-w-0 flex-1">{toast.message}</span>
-            {toast.retry && (
+            {toast.action && (
               <button
                 type="button"
-                onClick={() => { dismiss(toast.id); toast.retry?.() }}
+                onClick={() => { dismiss(toast.id); toast.action?.run() }}
                 className="shrink-0 cursor-pointer font-bold text-teal"
               >
-                {t('retry')}
+                {toast.action.label}
               </button>
             )}
             <button

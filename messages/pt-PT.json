@@ -564,5 +564,17 @@
     "ruleAddFailed": "Não foi possível adicionar a regra.",
     "ruleDeleteFailed": "Não foi possível eliminar a regra.",
     "ruleUpdateFailed": "Não foi possível atualizar a regra."
+  },
+  "Offline": {
+    "banner": "Sem ligação",
+    "bannerWithTime": "Sem ligação · dados de {time}",
+    "changesDisabled": "Está sem ligação — as alterações estão desativadas.",
+    "title": "Está sem ligação",
+    "body": "Esta página ainda não foi guardada neste dispositivo. O Norte volta a ligar-se automaticamente.",
+    "retry": "Tentar de novo",
+    "updated": "O Norte foi atualizado.",
+    "reload": "Recarregar",
+    "signOutFailed": "Não foi possível terminar a sessão. Recarregue e tente de novo.",
+    "signOutOffline": "As páginas guardadas foram removidas. A sessão continua iniciada: termine-a novamente quando tiver ligação."
   }
 }

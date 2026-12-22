@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Plus, Pencil } from 'lucide-react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Drawer } from '@/components/ui/Drawer'
 import { Input, Select } from '@/components/ui/Input'
@@ -29,11 +30,13 @@ export function AddBudgetDrawer({
   const tCat = useTranslations('Categories')
   const [isOpen, setIsOpen] = useState(false)
   const { saveBudget } = useOptimisticStore()
+  const gate = useOfflineGate()
 
   // onSubmit, not the form's `action`: that runs as a transition and would hold
   // the sheet open until the save finished
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (gate.blocked()) return
     saveBudget(new FormData(e.currentTarget))
     setIsOpen(false)
   }
@@ -45,7 +48,8 @@ export function AddBudgetDrawer({
       {trigger === 'button' ? (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={gate.run(() => setIsOpen(true))}
+          aria-disabled={gate.offline || undefined}
           className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal px-3.5 text-caption font-semibold text-white transition-colors hover:bg-teal-deep cursor-pointer"
         >
           <Plus size={14} />
@@ -54,7 +58,8 @@ export function AddBudgetDrawer({
       ) : (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={gate.run(() => setIsOpen(true))}
+          aria-disabled={gate.offline || undefined}
           className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-teal cursor-pointer"
           aria-label={t('editBudget')}
         >
@@ -102,7 +107,7 @@ export function AddBudgetDrawer({
           />
 
           <div className="pt-1">
-            <Button type="submit" variant="primary" size="lg" fullWidth>
+            <Button type="submit" aria-disabled={gate.offline || undefined} variant="primary" size="lg" fullWidth>
               {t('saveBudget')}
             </Button>
           </div>

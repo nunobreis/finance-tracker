@@ -1,3 +1,5 @@
+import { reportNetworkFailure } from '@/lib/pwa/network-events'
+
 /**
  * Calls a server action and reports whether it worked. A dropped connection makes
  * the call throw, and an error thrown inside a transition would replace the whole
@@ -10,6 +12,7 @@ export async function runAction<T extends { error?: string }>(
     const result = await call()
     return result?.error ? { ok: false } : { ok: true, result }
   } catch {
+    reportNetworkFailure()
     return { ok: false }
   }
 }

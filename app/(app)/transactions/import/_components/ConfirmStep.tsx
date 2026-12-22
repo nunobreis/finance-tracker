@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { importBatch, deleteImportBatch } from '@/app/(app)/transactions/_components/actions'
 import { getCategoryId } from '@/lib/categories-utils'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/Button'
 import { formatCurrency } from '@/lib/utils'
@@ -40,6 +41,7 @@ function SummaryCard({ label, value, sub }: { label: string; value: React.ReactN
 
 export function ConfirmStep({ rows, checked, accountId, fileName, accounts, categories, autoRuleCount, onBack }: Props) {
   const t = useTranslations('Transactions')
+  const gate = useOfflineGate()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -141,7 +143,8 @@ export function ConfirmStep({ rows, checked, accountId, fileName, accounts, cate
                 variant="danger"
                 size="sm"
                 disabled={undoing}
-                onClick={handleUndoBatch}
+                onClick={gate.run(handleUndoBatch)}
+                aria-disabled={gate.offline || undefined}
               >
                 {undoing ? '…' : t('import.undoBatch')}
               </Button>
@@ -229,7 +232,8 @@ export function ConfirmStep({ rows, checked, accountId, fileName, accounts, cate
           variant="primary"
           size="lg"
           disabled={loading || selectedRows.length === 0}
-          onClick={handleImport}
+          onClick={gate.run(handleImport)}
+          aria-disabled={gate.offline || undefined}
           className="flex-1"
         >
           {loading ? t('import.importing') : t('import.confirmImportCount', { count: selectedRows.length })}

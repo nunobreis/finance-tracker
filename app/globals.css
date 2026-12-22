@@ -140,6 +140,9 @@ body {
 [data-closing].sheet-backdrop,
 [data-closing].sheet-panel { pointer-events: none; }
 
+/* Offline: dimmed but still tappable, so a tap can explain why */
+button[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+
 .check-draw { stroke-dasharray: 1; }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -2,6 +2,7 @@
 
 import { useState, useActionState } from 'react'
 import { Plus, Pencil } from 'lucide-react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { Drawer } from '@/components/ui/Drawer'
 import { Input, Select } from '@/components/ui/Input'
@@ -25,6 +26,7 @@ export function AddHoldingDrawer({
   trigger = 'button',
 }: Props) {
   const t = useTranslations('Investments')
+  const gate = useOfflineGate()
   const [isOpen, setIsOpen] = useState(false)
   const [state, formAction] = useActionState(upsertHolding, initialState)
 
@@ -33,7 +35,8 @@ export function AddHoldingDrawer({
       {trigger === 'button' ? (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={gate.run(() => setIsOpen(true))}
+          aria-disabled={gate.offline || undefined}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-teal px-3.5 text-caption font-semibold text-white transition-colors hover:bg-teal-deep cursor-pointer"
         >
           <Plus size={14} />
@@ -42,7 +45,8 @@ export function AddHoldingDrawer({
       ) : (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={gate.run(() => setIsOpen(true))}
+          aria-disabled={gate.offline || undefined}
           className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-teal cursor-pointer"
           aria-label={t('editHolding')}
         >
@@ -60,7 +64,7 @@ export function AddHoldingDrawer({
             {state.error}
           </div>
         )}
-        <form action={formAction} className="flex flex-col gap-3.5">
+        <form action={formAction} onSubmit={gate.onSubmit} className="flex flex-col gap-3.5">
           {prefill && <input type="hidden" name="id" value={prefill.id} />}
 
           <Input
@@ -141,7 +145,7 @@ export function AddHoldingDrawer({
           />
 
           <div className="pt-1">
-            <Button type="submit" variant="primary" size="lg" fullWidth>
+            <Button type="submit" aria-disabled={gate.offline || undefined} variant="primary" size="lg" fullWidth>
               {prefill ? t('saveChanges') : t('saveHolding')}
             </Button>
           </div>

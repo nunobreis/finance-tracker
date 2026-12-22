@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations, useLocale } from 'next-intl'
 import { Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -29,6 +30,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
 
   const tToast = useTranslations('Toast')
   const toast = useToast()
+  const gate = useOfflineGate()
   const [rules, addChange] = useOptimisticChanges(savedRules, applyRuleChange)
   const [addMatchText, setAddMatchText] = useState('')
   const [addMatchType, setAddMatchType] = useState<'equals' | 'contains'>('equals')
@@ -41,6 +43,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
   const motion = (rule: RuleRow) => cn(rule.pending && 'row-enter opacity-60', leaving === rule.id && 'row-exit')
 
   async function handleDelete(ruleId: string) {
+    if (gate.blocked()) return
     setLeaving(ruleId)
     const saving = runAction(() => deleteRule(ruleId))
     await exitDelay()
@@ -52,6 +55,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
   }
 
   async function handleUpdateCategory(ruleId: string, categoryId: string) {
+    if (gate.blocked()) return
     const categoryName = categories.find(c => c.id === categoryId)?.name ?? ''
     const done = addChange({ type: 'category', id: ruleId, categoryId, categoryName })
     const { ok } = await runAction(() => updateRuleCategory(ruleId, categoryId))
@@ -60,6 +64,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
   }
 
   async function handleAdd() {
+    if (gate.blocked()) return
     const matchText = addMatchText.trim()
     const categoryId = addCategoryId
     const matchType = addMatchType
@@ -120,7 +125,8 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
             variant="secondary"
             size="sm"
             disabled={rerunPending}
-            onClick={handleRerun}
+            onClick={gate.run(handleRerun)}
+            aria-disabled={gate.offline || undefined}
           >
             {rerunPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
             {t('bulkAction')}
@@ -159,6 +165,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
                 </div>
                 <button
                   onClick={() => handleDelete(rule.id)}
+                  aria-disabled={gate.offline || undefined}
                   disabled={rule.pending}
                   aria-label={t('deleteRule')}
                   className="shrink-0 rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative transition-colors"
@@ -169,6 +176,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
               <select
                 value={rule.category_id}
                 onChange={e => handleUpdateCategory(rule.id, e.target.value)}
+                aria-disabled={gate.offline || undefined}
                 disabled={rule.pending}
                 aria-label={t('targetCategory')}
                 className="w-full rounded-lg border border-separator bg-surface px-3 py-1.5 text-body-sm text-ink outline-none focus:border-teal"
@@ -211,6 +219,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
                       <select
                         value={rule.category_id}
                         onChange={e => handleUpdateCategory(rule.id, e.target.value)}
+                aria-disabled={gate.offline || undefined}
                         disabled={rule.pending}
                         aria-label={t('targetCategory')}
                         className="rounded-lg border border-separator bg-canvas px-2.5 py-1.5 text-body-sm text-ink outline-none focus:border-teal"
@@ -226,6 +235,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
                     <td className="py-3">
                       <button
                         onClick={() => handleDelete(rule.id)}
+                  aria-disabled={gate.offline || undefined}
                         disabled={rule.pending}
                         aria-label={t('deleteRule')}
                         className="rounded-lg p-1.5 text-text-secondary hover:bg-negative/10 hover:text-negative transition-colors"
@@ -275,6 +285,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
             </Select>
             <Button
               onClick={handleAdd}
+              aria-disabled={gate.offline || undefined}
               disabled={!addMatchText.trim() || !addCategoryId}
               size="md"
             >
@@ -332,6 +343,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
           </div>
           <Button
             onClick={handleAdd}
+              aria-disabled={gate.offline || undefined}
             disabled={!addMatchText.trim() || !addCategoryId}
             fullWidth
           >

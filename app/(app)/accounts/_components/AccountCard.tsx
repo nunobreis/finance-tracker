@@ -11,6 +11,7 @@ import {
   Wallet,
   TrendingUp,
 } from 'lucide-react'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations, useLocale } from 'next-intl'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Button } from '@/components/ui/Button'
@@ -28,6 +29,7 @@ type Props = {
 export function AccountCard({ account, balance, gbpToEur = 1 }: Props) {
   const t = useTranslations('Accounts')
   const locale = useLocale()
+  const gate = useOfflineGate()
   const typeLabel = t(`types.${account.account_type}` as Parameters<typeof t>[0])
 
   const [showDialog, setShowDialog] = useState(false)
@@ -145,7 +147,8 @@ export function AccountCard({ account, balance, gbpToEur = 1 }: Props) {
             </Link>
             <button
               type="button"
-              onClick={handleDeleteClick}
+              onClick={gate.run(handleDeleteClick)}
+              aria-disabled={gate.offline || undefined}
               disabled={checking || deleting}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-negative-tint hover:text-negative cursor-pointer disabled:opacity-50"
               aria-label={checking ? t('deleteDialogChecking') : t('deleteAccount')}
@@ -208,7 +211,8 @@ export function AccountCard({ account, balance, gbpToEur = 1 }: Props) {
                   type="button"
                   variant="danger"
                   size="md"
-                  onClick={handleConfirmDelete}
+                  onClick={gate.run(handleConfirmDelete)}
+                  aria-disabled={gate.offline || undefined}
                   disabled={deleting}
                   aria-busy={deleting}
                   className="flex-1"

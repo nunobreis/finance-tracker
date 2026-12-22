@@ -7,6 +7,7 @@ import { Input, Select } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
 import { newId } from '@/lib/client-id'
+import { useOfflineGate } from '@/components/pwa/ConnectivityProvider'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import type { Account, Category } from '@/types/database'
@@ -78,6 +79,7 @@ export function AddTransactionDrawer({
   const [saved, setSaved] = useState(false)
 
   const { createTransaction } = useOptimisticStore()
+  const gate = useOfflineGate()
 
   // Sync txType when open state or defaultTransfer changes
   useEffect(() => {
@@ -109,6 +111,7 @@ export function AddTransactionDrawer({
   // the sheet open until the save finished)
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (gate.blocked()) return
     const formData = new FormData(e.currentTarget)
     formData.set('id', newId())
     formData.set('pair_id', newId())
@@ -143,7 +146,8 @@ export function AddTransactionDrawer({
       {!hideTrigger && (
         <button
           type="button"
-          onClick={handleOpen}
+          onClick={gate.run(handleOpen)}
+          aria-disabled={gate.offline || undefined}
           className={cn(
             'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-caption font-semibold transition-colors cursor-pointer',
             triggerVariant === 'primary'
@@ -297,7 +301,7 @@ export function AddTransactionDrawer({
 
           <div className="pt-1">
             <HapticTap className="flex w-full">
-              <Button type="submit" variant="primary" size="lg" fullWidth>
+              <Button type="submit" aria-disabled={gate.offline || undefined} variant="primary" size="lg" fullWidth>
                 {saved && <DrawnCheck size={18} />}
                 {t('form.save')}
               </Button>
