@@ -32,7 +32,7 @@ export default async function SettingsPage() {
       subtitle={t('heroSubtitle')}
     >
       <div className="flex flex-col gap-6">
-        <SettingsForm reportingCurrency={reportingCurrency} locale={locale} />
+        <SettingsForm reportingCurrency={reportingCurrency} locale={locale} haptics={metadata.haptics !== false} />
         <RulesSection
           rules={(rules ?? []) as ComponentProps<typeof RulesSection>['rules']}
           categories={(categories ?? []).filter(c => c.kind !== 'transfer')}

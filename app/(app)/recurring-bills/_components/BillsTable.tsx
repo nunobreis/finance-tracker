@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { useToast } from '@/components/ui/Toast'
 import { runAction } from '@/lib/run-action'
@@ -19,6 +20,9 @@ import type {
   Category,
   RecurringFrequency,
 } from '@/types/database'
+
+/** How long "Paid" stays after a successful save. */
+const PAID_LINGER_MS = 900
 
 type Props = {
   bills: RecurringBill[]
@@ -50,14 +54,37 @@ export function BillsTable({
   const locale = useLocale()
   const tToast = useTranslations('Toast')
   const toast = useToast()
-  const [bills, addPaid] = useOptimisticChanges<Array<RecurringBill & { justPaid?: boolean }>, string>(savedBills, applyPaid)
+  const [bills, addPaid] = useOptimisticChanges(savedBills, applyPaid<RecurringBill>)
 
   // No Retry on failure: paying twice would skip a period
-  async function handlePay(billId: string) {
-    const done = addPaid(billId)
-    const { ok } = await runAction(() => markBillPaid(billId))
+  // Bills showing "Paid": while saving, then briefly so the tick can be seen.
+  // Held here because each bill has a button in both the card and the table.
+  const [paidIds, setPaidIds] = useState<ReadonlySet<string>>(new Set())
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
+  useEffect(() => {
+    const pending = timers.current
+    return () => pending.forEach(clearTimeout)
+  }, [])
+
+  const setPaid = (id: string, paid: boolean) =>
+    setPaidIds(current => {
+      const next = new Set(current)
+      if (paid) next.add(id)
+      else next.delete(id)
+      return next
+    })
+
+  async function handlePay(bill: RecurringBill) {
+    setPaid(bill.id, true)
+    const done = addPaid({ id: bill.id, from: bill.next_due_on })
+    const { ok } = await runAction(() => markBillPaid(bill.id))
     done()
-    if (!ok) toast.error(tToast('billFailed'))
+    if (!ok) {
+      setPaid(bill.id, false)
+      toast.error(tToast('billFailed'))
+      return
+    }
+    timers.current.add(setTimeout(() => setPaid(bill.id, false), PAID_LINGER_MS))
   }
 
   if (bills.length === 0) {
@@ -71,7 +98,7 @@ export function BillsTable({
   return (
     <>
       {/* Mobile Card List (< lg) */}
-      <div className="flex flex-col gap-3 lg:hidden">
+      <div className="content-in flex flex-col gap-3 lg:hidden">
         {bills.map(bill => {
           const status = getBillStatus(bill.next_due_on, bill.reminder_days_before)
           const category = categories.find(c => c.id === bill.category_id)
@@ -142,7 +169,7 @@ export function BillsTable({
                   color={statusColor}
                 />
                 <div className="flex items-center gap-1.5">
-                  <MarkPaidButton paid={!!bill.justPaid} onPay={() => handlePay(bill.id)} />
+                  <MarkPaidButton paid={paidIds.has(bill.id)} onPay={() => handlePay(bill)} />
                   <AddBillDrawer
                     accounts={accounts}
                     categories={categories}
@@ -157,7 +184,7 @@ export function BillsTable({
       </div>
 
       {/* Desktop Table (>= lg) */}
-      <div className="hidden lg:block overflow-hidden rounded-[20px] border border-separator/80 bg-surface shadow-xs">
+      <div className="content-in hidden lg:block overflow-hidden rounded-[20px] border border-separator/80 bg-surface shadow-xs">
         <table className="w-full text-body-sm">
           <thead>
             <tr className="border-b border-separator bg-canvas text-label font-semibold uppercase tracking-wide text-text-secondary">
@@ -245,7 +272,7 @@ export function BillsTable({
                   </td>
                   <td className="px-5 py-3.5">
                     <div className="flex items-center justify-end gap-2">
-                      <MarkPaidButton paid={!!bill.justPaid} onPay={() => handlePay(bill.id)} />
+                      <MarkPaidButton paid={paidIds.has(bill.id)} onPay={() => handlePay(bill)} />
                       <AddBillDrawer
                         accounts={accounts}
                         categories={categories}

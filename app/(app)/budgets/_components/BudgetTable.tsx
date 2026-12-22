@@ -55,7 +55,7 @@ export function BudgetTable({
   return (
     <>
       {/* Mobile Category Progress Cards (< lg) */}
-      <div className="flex flex-col gap-3 lg:hidden">
+      <div className="content-in flex flex-col gap-3 lg:hidden">
         {rows.map(row => {
           const rawPct =
             row.hasBudget && row.budgetEur > 0
@@ -166,7 +166,7 @@ export function BudgetTable({
       </div>
 
       {/* Desktop Table (>= lg) */}
-      <div className="hidden lg:block overflow-hidden rounded-[20px] border border-separator/80 bg-surface shadow-xs">
+      <div className="content-in hidden lg:block overflow-hidden rounded-[20px] border border-separator/80 bg-surface shadow-xs">
         <table className="w-full text-body-sm">
           <thead>
             <tr className="border-b border-separator bg-canvas text-label font-semibold uppercase tracking-wide text-text-secondary">

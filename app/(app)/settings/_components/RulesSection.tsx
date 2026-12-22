@@ -14,6 +14,8 @@ import { runAction } from '@/lib/run-action'
 import { useOptimisticChanges } from '@/lib/use-optimistic-changes'
 import { applyRuleChange, type RuleRow } from '@/lib/optimistic'
 import type { Category } from '@/types/database'
+import { exitDelay } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 
 type Props = {
   rules: RuleRow[]
@@ -35,10 +37,17 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
   const [rerunPending, startRerunTransition] = useTransition()
   const [rerunStatus, setRerunStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
+  const [leaving, setLeaving] = useState<string | null>(null)
+  const motion = (rule: RuleRow) => cn(rule.pending && 'row-enter opacity-60', leaving === rule.id && 'row-exit')
+
   async function handleDelete(ruleId: string) {
+    setLeaving(ruleId)
+    const saving = runAction(() => deleteRule(ruleId))
+    await exitDelay()
     const done = addChange({ type: 'delete', id: ruleId })
-    const { ok } = await runAction(() => deleteRule(ruleId))
+    const { ok } = await saving
     done()
+    setLeaving(current => (current === ruleId ? null : current))
     if (!ok) toast.error(tToast('ruleDeleteFailed'))
   }
 
@@ -138,7 +147,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
       ) : (
         <div className="flex flex-col gap-3 lg:hidden">
           {rules.map(rule => (
-            <div key={rule.id} className={`rounded-xl bg-canvas px-4 py-3 ${rule.pending ? 'opacity-60' : ''}`}>
+            <div key={rule.id} className={cn('rounded-xl bg-canvas px-4 py-3', motion(rule))}>
               <div className="mb-2 flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-body-sm font-semibold text-ink">
@@ -191,7 +200,7 @@ export function RulesSection({ rules: savedRules, categories }: Props) {
               </thead>
               <tbody className="divide-y divide-separator/50">
                 {rules.map(rule => (
-                  <tr key={rule.id} className={`transition-colors hover:bg-row-hover ${rule.pending ? 'opacity-60' : ''}`}>
+                  <tr key={rule.id} className={cn('transition-colors hover:bg-row-hover', motion(rule))}>
                     <td className="py-3 pr-4 font-medium text-ink">{rule.match_text}</td>
                     <td className="py-3 pr-4">
                       <span className="rounded-full bg-teal-tint px-2.5 py-0.5 text-label font-medium text-teal">

@@ -18,6 +18,8 @@ import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
 import { runAction } from '@/lib/run-action'
 import { useOptimisticChanges } from '@/lib/use-optimistic-changes'
 import { applyTransactionPatch, matchesFilters, mergePending, type ListFilters } from '@/lib/optimistic'
+import { HapticTap } from '@/components/haptics/HapticTap'
+import { haptic } from '@/lib/haptics'
 
 type TxWithRelations = Transaction & {
   accounts: Pick<Account, 'name'> | null
@@ -211,6 +213,7 @@ export function TransactionTable({
   }
 
   async function handleChangeCategory(tx: TxWithRelations, categoryId: string | null) {
+    haptic('tap')
     setPrompt(null)
     const done = addPatch({ type: 'category', id: tx.id, categoryId })
     const totalsDone = markTotalsPending()
@@ -225,6 +228,7 @@ export function TransactionTable({
   }
 
   async function handleToggleTransfer(txId: string, currentIsTransfer: boolean) {
+    haptic('tap')
     const next = !currentIsTransfer
     const done = addPatch({ type: 'transfer', id: txId, isTransfer: next })
     const totalsDone = markTotalsPending()
@@ -347,7 +351,7 @@ export function TransactionTable({
       {mobileBatchBanner}
 
       {/* Mobile card list */}
-      <div className="lg:hidden divide-y divide-separator rounded-2xl border border-separator bg-surface overflow-hidden">
+      <div className="content-in lg:hidden divide-y divide-separator rounded-2xl border border-separator bg-surface overflow-hidden">
         {rows.map(tx => {
           const effectiveIsTransfer = tx.is_transfer
           const isPositive   = Number(tx.amount) > 0
@@ -365,7 +369,7 @@ export function TransactionTable({
 
           return (
             <React.Fragment key={tx.id}>
-              <div className="px-4">
+              <div className={saving ? 'row-enter px-4' : 'px-4'}>
                 <TransactionRow
                   title={tx.merchant ?? tx.description ?? '—'}
                   subtitle={`${tx.accounts?.name ?? '—'} · ${formatDate(tx.occurred_on, locale)}`}
@@ -400,15 +404,17 @@ export function TransactionTable({
                       {tTx('badges.manual')}
                     </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
-                    title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
-                    className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold text-text-secondary hover:bg-separator-subtle"
-                  >
-                    <ArrowLeftRight size={12} aria-hidden />
-                    {effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
-                  </button>
+                  <HapticTap className="ml-auto inline-flex">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
+                      title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
+                      className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold text-text-secondary hover:bg-separator-subtle"
+                    >
+                      <ArrowLeftRight size={12} aria-hidden />
+                      {effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
+                    </button>
+                  </HapticTap>
                 </div>}
               </div>
               {prompt?.txId === tx.id && (
@@ -422,7 +428,7 @@ export function TransactionTable({
       </div>
 
       {/* Desktop table */}
-      <div className="hidden lg:block overflow-hidden rounded-[20px] border border-separator/80 bg-surface shadow-xs">
+      <div className="content-in hidden lg:block overflow-hidden rounded-[20px] border border-separator/80 bg-surface shadow-xs">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-separator bg-canvas text-caption font-semibold uppercase tracking-wide text-text-secondary">
@@ -465,7 +471,7 @@ export function TransactionTable({
 
               return (
                 <React.Fragment key={tx.id}>
-                  <tr className={saving ? 'opacity-60' : 'hover:bg-row-hover'} data-pending={saving || undefined}>
+                  <tr className={saving ? 'row-enter opacity-60' : 'hover:bg-row-hover'} data-pending={saving || undefined}>
                     {/* Date */}
                     <td className="px-4 py-3 text-caption text-text-secondary whitespace-nowrap">
                       {formatDate(tx.occurred_on, locale, { includeYear: true })}
@@ -546,14 +552,16 @@ export function TransactionTable({
                     {/* Transfer toggle */}
                     <td className="px-4 py-3">
                       {!saving && (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
-                          title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
-                          className="inline-flex items-center justify-center rounded-lg p-1.5 text-text-secondary hover:bg-separator-subtle hover:text-ink"
-                        >
-                          <ArrowLeftRight size={14} aria-hidden />
-                        </button>
+                        <HapticTap className="inline-flex">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
+                            title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
+                            className="inline-flex items-center justify-center rounded-lg p-1.5 text-text-secondary hover:bg-separator-subtle hover:text-ink"
+                          >
+                            <ArrowLeftRight size={14} aria-hidden />
+                          </button>
+                        </HapticTap>
                       )}
                     </td>
                   </tr>

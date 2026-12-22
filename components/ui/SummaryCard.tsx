@@ -2,7 +2,7 @@ import { type LucideIcon } from 'lucide-react'
 
 type Props = {
   label: string
-  value: string
+  value: React.ReactNode
   subtitle?: string
   icon?: LucideIcon
   accent?: boolean

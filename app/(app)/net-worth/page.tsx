@@ -1,3 +1,4 @@
+import { CountUp } from '@/components/motion/CountUp'
 import { createClient } from '@/lib/supabase/server'
 import { computeNetWorth } from '@/lib/net-worth'
 import { getReportingCurrency, getReportingRate } from '@/lib/reporting-currency'
@@ -57,7 +58,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
       title={t('title')}
       subNav={<WealthNav />}
       eyebrow={t('heroLabel')}
-      metric={formatMoney(netWorth.total_eur * reportingRate, reportingCurrency, locale)}
+      metric={<CountUp value={netWorth.total_eur * reportingRate} currency={reportingCurrency} locale={locale} />}
       subtitle={heroSubtitle}
       mobileActions={<AsOfPicker asOf={asOf} variant="glass" />}
       desktopActions={<AsOfPicker asOf={asOf} />}

@@ -2,9 +2,12 @@
 
 import { CheckCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { HapticTap } from '@/components/haptics/HapticTap'
+import { DrawnCheck } from '@/components/motion/DrawnCheck'
+import { haptic } from '@/lib/haptics'
 
 type Props = {
-  /** Just marked, still saving. The button is locked so a second tap can't skip a period. */
+  /** Also locks the button, so a second tap can't skip a period. */
   paid: boolean
   onPay: () => void
 }
@@ -12,15 +15,22 @@ type Props = {
 export function MarkPaidButton({ paid, onPay }: Props) {
   const t = useTranslations('RecurringBills')
 
+  function handleClick() {
+    haptic('success')
+    onPay()
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onPay}
-      disabled={paid}
-      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-separator bg-surface px-3 text-caption font-semibold text-teal transition-colors hover:bg-teal-tint/30 disabled:bg-teal-tint/30 cursor-pointer disabled:cursor-default"
-    >
-      <CheckCircle size={13} />
-      <span>{paid ? t('paid') : t('markPaid')}</span>
-    </button>
+    <HapticTap className="inline-flex">
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={paid}
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-separator bg-surface px-3 text-caption font-semibold text-teal transition-colors hover:bg-teal-tint/30 disabled:bg-teal-tint/30 cursor-pointer disabled:cursor-default"
+      >
+        {paid ? <DrawnCheck /> : <CheckCircle size={13} />}
+        <span>{paid ? t('paid') : t('markPaid')}</span>
+      </button>
+    </HapticTap>
   )
 }

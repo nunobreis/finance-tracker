@@ -21,6 +21,8 @@ import {
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { signOut } from '@/app/(auth)/login/actions'
 import { cn } from '@/lib/utils'
+import { HapticTap } from '@/components/haptics/HapticTap'
+import { haptic } from '@/lib/haptics'
 
 const MORE_PATHS = ['/accounts', '/recurring-bills', '/transactions/import', '/settings', '/account']
 
@@ -123,27 +125,31 @@ export function TabBar() {
         {tabs.map(tab => {
           const Icon = tab.icon
           return (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              onClick={() => setIsMoreOpen(false)}
-              style={
-                tab.active
-                  ? { boxShadow: 'inset 0 1px 1px var(--color-glass-30)' }
-                  : undefined
-              }
-              className={cn(
-                'flex h-full flex-1 min-w-0 flex-col items-center justify-center gap-1 rounded-[28px] px-2.5 py-1 transition-colors',
-                tab.active
-                  ? 'border border-glass-25 bg-linear-to-b from-glass-20 to-glass-10 text-white font-semibold'
-                  : 'border border-transparent text-glass-60 hover:text-white font-medium'
-              )}
-            >
-              <Icon size={19} />
-              <span className="text-label-xs whitespace-nowrap leading-none">
-                {tab.label}
-              </span>
-            </Link>
+            <HapticTap key={tab.key} className="flex h-full min-w-0 flex-1">
+              <Link
+                href={tab.href}
+                onClick={() => {
+                  if (!tab.active) haptic('tap')
+                  setIsMoreOpen(false)
+                }}
+                style={
+                  tab.active
+                    ? { boxShadow: 'inset 0 1px 1px var(--color-glass-30)' }
+                    : undefined
+                }
+                className={cn(
+                  'press flex h-full flex-1 min-w-0 flex-col items-center justify-center gap-1 rounded-[28px] px-2.5 py-1 transition-colors',
+                  tab.active
+                    ? 'border border-glass-25 bg-linear-to-b from-glass-20 to-glass-10 text-white font-semibold'
+                    : 'border border-transparent text-glass-60 hover:text-white font-medium'
+                )}
+              >
+                <Icon size={19} />
+                <span className="text-label-xs whitespace-nowrap leading-none">
+                  {tab.label}
+                </span>
+              </Link>
+            </HapticTap>
           )
         })}
 

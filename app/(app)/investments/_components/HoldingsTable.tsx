@@ -13,6 +13,8 @@ import { AddHoldingDrawer } from './AddHoldingDrawer'
 import { DeleteHoldingButton } from './DeleteHoldingButton'
 import type { Holding, Account, AssetType } from '@/types/database'
 import type { HoldingComputed } from '@/lib/holdings'
+import { exitDelay } from '@/lib/motion'
+import { useState } from 'react'
 
 type HoldingRow = {
   holding: Holding
@@ -42,12 +44,18 @@ export function HoldingsTable({
   const { markTotalsPending } = useOptimisticStore()
   const [rows, remove] = useOptimisticChanges(savedRows, removeHolding<HoldingRow>)
 
+  const [leaving, setLeaving] = useState<string | null>(null)
+
   async function handleDelete(holdingId: string) {
-    const done = remove(holdingId)
+    setLeaving(holdingId)
     const totalsDone = markTotalsPending()
-    const { ok } = await runAction(() => deleteHolding(holdingId))
+    const saving = runAction(() => deleteHolding(holdingId))
+    await exitDelay()
+    const done = remove(holdingId)
+    const { ok } = await saving
     done()
     totalsDone()
+    setLeaving(current => (current === holdingId ? null : current))
     if (!ok) toast.error(tToast('holdingDeleteFailed'))
   }
 
@@ -64,7 +72,7 @@ export function HoldingsTable({
   return (
     <>
       {/* Mobile Card List (< lg) */}
-      <div className="flex flex-col gap-3 lg:hidden">
+      <div className="content-in flex flex-col gap-3 lg:hidden">
         {rows.map(({ holding, computed, latestPrice, isStale }) => {
           const isPositive = computed.pnl_eur >= 0
           const pctSign = computed.pnl_pct >= 0 ? '+' : '−'
@@ -83,7 +91,7 @@ export function HoldingsTable({
           return (
             <div
               key={holding.id}
-              className="flex flex-col gap-2.5 rounded-[16px] bg-canvas p-4"
+              className={cn('flex flex-col gap-2.5 rounded-[16px] bg-canvas p-4', leaving === holding.id && 'row-exit')}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-3">
@@ -164,7 +172,7 @@ export function HoldingsTable({
       </div>
 
       {/* Desktop Table (>= lg) */}
-      <div className="hidden lg:block overflow-x-auto rounded-[20px] border border-separator/80 bg-surface shadow-xs">
+      <div className="content-in hidden lg:block overflow-x-auto rounded-[20px] border border-separator/80 bg-surface shadow-xs">
         <table className="w-full text-body-sm">
           <thead>
             <tr className="border-b border-separator bg-canvas text-label font-semibold uppercase tracking-wide text-text-secondary">
@@ -194,7 +202,7 @@ export function HoldingsTable({
               const account = accounts.find(a => a.id === holding.account_id)
 
               return (
-                <tr key={holding.id} className="transition-colors hover:bg-row-hover">
+                <tr key={holding.id} className={cn('transition-colors hover:bg-row-hover', leaving === holding.id && 'row-exit')}>
                   <td className="px-5 py-3.5 font-bold text-ink">{holding.symbol}</td>
                   <td className="px-5 py-3.5 text-text-secondary">
                     {holding.name ?? '—'}

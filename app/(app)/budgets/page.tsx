@@ -1,3 +1,4 @@
+import { CountUp } from '@/components/motion/CountUp'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { buildBudgetRows } from '@/lib/budgets'
@@ -102,7 +103,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
       metric={
         <div className="flex items-baseline gap-2">
           <PendingValue>
-            {formatMoney(totalSpent * reportingRate, reportingCurrency, locale)}
+            <CountUp value={totalSpent * reportingRate} currency={reportingCurrency} locale={locale} />
           </PendingValue>
           <span className="text-body font-semibold text-glass-70">
             / <PendingValue>{formatMoney(totalBudgeted * reportingRate, reportingCurrency, locale)}</PendingValue>
