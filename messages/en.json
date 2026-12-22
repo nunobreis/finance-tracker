@@ -513,7 +513,9 @@
     "currencies": {
       "EUR": "EUR — Euro",
       "GBP": "GBP — British Pound"
-    }
+    },
+    "haptics": "Haptics",
+    "hapticsHint": "A small buzz when you tap. Applies to this account on every device."
   },
   "CategoryRules": {
     "title": "Categorisation Rules",

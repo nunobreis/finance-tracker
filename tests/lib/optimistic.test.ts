@@ -90,8 +90,13 @@ describe('mergePending', () => {
 describe('markBillPaid', () => {
   it('advances the due date exactly as the server does', () => {
     const bills = [{ id: 'b1', next_due_on: '2026-10-22', frequency: 'monthly' }]
-    const [paid] = markBillPaid(bills, 'b1')
-    expect(paid).toMatchObject({ next_due_on: '2026-11-22', justPaid: true })
+    const [paid] = markBillPaid(bills, { id: 'b1', from: '2026-10-22' })
+    expect(paid).toMatchObject({ next_due_on: '2026-11-22' })
+  })
+
+  it('does not advance again once the server data has moved on', () => {
+    const bills = [{ id: 'b1', next_due_on: '2026-11-22', frequency: 'monthly' }]
+    expect(markBillPaid(bills, { id: 'b1', from: '2026-10-22' })).toEqual(bills)
   })
 
   it.each([

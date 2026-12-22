@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from 'react'
 import { useTranslations } from 'next-intl'
-import { formatMoney, formatMonthYear } from '@/lib/utils'
+import { formatMonthYear } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { deleteImportBatch } from './actions'
+import { CountUp } from '@/components/motion/CountUp'
 import { PendingValue } from '@/components/optimistic/PendingValue'
 import type { Transaction, Category } from '@/types/database'
 
@@ -42,7 +43,7 @@ function SummaryCard({
   children,
 }: {
   label: string
-  value?: string
+  value?: React.ReactNode
   subtitle?: string
   valueClass?: string
   children?: React.ReactNode
@@ -95,14 +96,15 @@ export function TransactionSummary({
     })
   }
 
-  const spentValue  = formatMoney(-Math.abs(totalOutReporting), reportingCurrency, locale)
-  const incomeValue = formatMoney(totalInReporting, reportingCurrency, locale, { signDisplay: 'always' })
-  const netValue    = formatMoney(totalInReporting + totalOutReporting, reportingCurrency, locale)
+  const money = { currency: reportingCurrency, locale }
+  const spentValue  = <CountUp value={-Math.abs(totalOutReporting)} {...money} />
+  const incomeValue = <CountUp value={totalInReporting} {...money} signDisplay="always" />
+  const netValue    = <CountUp value={totalInReporting + totalOutReporting} {...money} />
 
   const transfersLabel = t('transfersExcluded', { count: transferCount })
 
   return (
-    <div className="hidden lg:grid lg:grid-cols-3 lg:gap-4">
+    <div className="content-in hidden lg:grid lg:grid-cols-3 lg:gap-4">
       {/* Card 1: Spent */}
       <SummaryCard
         label={t('spentInMonth', { month: monthLabel })}

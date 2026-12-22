@@ -11,6 +11,9 @@ import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import type { Account, Category } from '@/types/database'
 import { getCategoryDisplayName } from '@/lib/categories-utils'
+import { HapticTap } from '@/components/haptics/HapticTap'
+import { DrawnCheck } from '@/components/motion/DrawnCheck'
+import { haptic } from '@/lib/haptics'
 
 type TxType = 'expense' | 'income' | 'transfer'
 
@@ -71,6 +74,8 @@ export function AddTransactionDrawer({
   const [txType, setTxType] = useState<TxType>(defaultTransfer ? 'transfer' : 'expense')
   const [selectedAccount, setSelectedAccount] = useState(accounts[0]?.id ?? '')
   const [rawAmount, setRawAmount] = useState('')
+  // Shows the tick on the button while the sheet slides away
+  const [saved, setSaved] = useState(false)
 
   const { createTransaction } = useOptimisticStore()
 
@@ -78,6 +83,7 @@ export function AddTransactionDrawer({
   useEffect(() => {
     if (open) {
       setTxType(defaultTransfer ? 'transfer' : 'expense')
+      setSaved(false)
     }
   }, [open, defaultTransfer])
 
@@ -106,6 +112,8 @@ export function AddTransactionDrawer({
     const formData = new FormData(e.currentTarget)
     formData.set('id', newId())
     formData.set('pair_id', newId())
+    haptic('success')
+    setSaved(true)
     createTransaction(formData)
     handleClose()
     setRawAmount('')
@@ -288,9 +296,12 @@ export function AddTransactionDrawer({
           )}
 
           <div className="pt-1">
-            <Button type="submit" variant="primary" size="lg" fullWidth>
-              {t('form.save')}
-            </Button>
+            <HapticTap className="flex w-full">
+              <Button type="submit" variant="primary" size="lg" fullWidth>
+                {saved && <DrawnCheck size={18} />}
+                {t('form.save')}
+              </Button>
+            </HapticTap>
           </div>
         </form>
       </Drawer>

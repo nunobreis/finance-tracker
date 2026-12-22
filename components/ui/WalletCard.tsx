@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { Check, ChevronsUpDown, Nfc, Settings2 } from 'lucide-react'
+import { CountUp } from '@/components/motion/CountUp'
 import { cn } from '@/lib/utils'
 
 export type WalletAccountOption = {
@@ -22,6 +23,8 @@ type Props = {
   label: string
   /** Pre-formatted total, e.g. "€ 24,350.00" */
   value: string
+  /** The same total as a number, so it can count to a new value */
+  total?: { amount: number; currency: string; locale: string }
   /** Secondary line for the all-accounts view, e.g. GBP exposure */
   meta?: string
   /** Switcher caption, e.g. "2 accounts" */
@@ -52,6 +55,7 @@ type Props = {
 export function WalletCard({
   label,
   value,
+  total,
   meta,
   accountsLabel,
   accounts,
@@ -108,7 +112,7 @@ export function WalletCard({
   ]
 
   return (
-    <div ref={rootRef} className={cn('@container relative aspect-[342/252] w-full max-w-[342px] shrink-0', className)}>
+    <div ref={rootRef} className={cn('content-in @container relative aspect-[342/252] w-full max-w-[342px] shrink-0', className)}>
       {/* Wallet back + stitching */}
       <div
         aria-hidden="true"
@@ -147,7 +151,9 @@ export function WalletCard({
               'leading-tight font-extrabold tracking-[-0.5px] whitespace-nowrap text-white tabular-nums',
             )}
           >
-            <PendingValue>{shown.value}</PendingValue>
+            <PendingValue>
+              {!selected && total ? <CountUp value={total.amount} currency={total.currency} locale={total.locale} /> : shown.value}
+            </PendingValue>
           </span>
           {shown.meta && (
             <span className="truncate text-label font-medium text-glass-60 tabular-nums">{shown.meta}</span>

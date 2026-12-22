@@ -1,4 +1,5 @@
 import { SummaryCard } from '@/components/ui/SummaryCard'
+import { CountUp } from '@/components/motion/CountUp'
 import { formatMoney } from '@/lib/utils'
 import { TrendingUp, TrendingDown, Calendar } from 'lucide-react'
 import type { NetWorthSnapshot } from '@/types/database'
@@ -47,7 +48,7 @@ export async function NetWorthSummary({ current, snapshots, reportingCurrency, r
     <div className="hidden lg:grid lg:grid-cols-3 lg:gap-4">
       <SummaryCard
         label={t('currentNetWorth')}
-        value={formatMoney(current * reportingRate, reportingCurrency, locale)}
+        value={<CountUp value={current * reportingRate} currency={reportingCurrency} locale={locale} />}
         icon={TrendingUp}
         accent
       />

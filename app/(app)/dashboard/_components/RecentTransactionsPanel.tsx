@@ -29,7 +29,7 @@ export function RecentTransactionsPanel({ transactions: saved, categories, accou
   const accountMap = Object.fromEntries(accounts.map(a => [a.id, a.name]))
 
   return (
-    <div className="flex flex-col lg:rounded-[20px] lg:border lg:border-separator/80 lg:bg-surface lg:p-6 lg:shadow-xs">
+    <div className="content-in flex flex-col lg:rounded-[20px] lg:border lg:border-separator/80 lg:bg-surface lg:p-6 lg:shadow-xs">
       <div className="flex items-center justify-between pt-2 pb-1 lg:pt-0 lg:pb-2">
         <h3 className="text-body font-bold text-ink lg:text-h2">
           {t('recentTransactions')}

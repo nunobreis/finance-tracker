@@ -31,6 +31,7 @@ export async function WalletSection({ asOf, className }: { asOf: string | undefi
       className={className}
       label={t('totalNetWorth')}
       value={formatMoney(netWorth.total_eur * rate, currency, locale)}
+      total={{ amount: netWorth.total_eur * rate, currency, locale }}
       meta={t('gbpExposure', { amount: formatMoney(gbpExposure, 'GBP', locale) })}
       accountsLabel={t('accountsCount', { count: activeAccounts.length })}
       accounts={walletAccounts}

@@ -1,3 +1,4 @@
+import { CountUp } from '@/components/motion/CountUp'
 import { createClient } from '@/lib/supabase/server'
 import { refreshPricesIfStale } from '@/lib/prices'
 import { computeHoldingValue } from '@/lib/holdings'
@@ -95,7 +96,7 @@ export default async function InvestmentsPage() {
       subNav={<WealthNav />}
       eyebrow={t('portfolioValueIn', { currency: reportingCurrency })}
       metric={
-        <PendingValue>{formatMoney(totalValueEur * reportingRate, reportingCurrency, locale)}</PendingValue>
+        <PendingValue><CountUp value={totalValueEur * reportingRate} currency={reportingCurrency} locale={locale} /></PendingValue>
       }
       subtitle={`${t('totalReturnSubtitle', {
         pnl: formatMoney(

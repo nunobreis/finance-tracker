@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server'
-import { formatMoney } from '@/lib/utils'
+import { CountUp } from '@/components/motion/CountUp'
 import { PendingValue } from '@/components/optimistic/PendingValue'
 import { AddTransactionDrawer } from './AddTransactionDrawer'
 import { TransactionSection } from './TransactionSection'
@@ -20,15 +20,14 @@ type Props = { filters: TransactionFiltersInput }
 
 export async function SpentMetric({ filters }: Props) {
   const [locale, totals] = await Promise.all([getLocale(), getTotals(filters)])
-  return <PendingValue>{formatMoney(-Math.abs(totals.totalOutReporting), totals.reportingCurrency, locale)}</PendingValue>
+  return <PendingValue><CountUp value={-Math.abs(totals.totalOutReporting)} currency={totals.reportingCurrency} locale={locale} /></PendingValue>
 }
 
 export async function TransactionsSubtitle({ filters }: Props) {
   const [t, locale, totals] = await Promise.all([getTranslations('Transactions'), getLocale(), getTotals(filters)])
-  const income = formatMoney(totals.totalInReporting, totals.reportingCurrency, locale, { signDisplay: 'always' })
   return (
     <span className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <span className="text-positive-tint lg:text-positive">{t('incomeLabel')} · <PendingValue>{income}</PendingValue></span>
+      <span className="text-positive-tint lg:text-positive">{t('incomeLabel')} · <PendingValue><CountUp value={totals.totalInReporting} currency={totals.reportingCurrency} locale={locale} signDisplay="always" /></PendingValue></span>
       {totals.transferCount > 0 && (
         <span className="text-glass-70 lg:text-text-secondary">{t('transfersExcluded', { count: totals.transferCount })}</span>
       )}

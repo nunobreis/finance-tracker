@@ -513,7 +513,9 @@
     "currencies": {
       "EUR": "EUR — Euro",
       "GBP": "GBP — Libra esterlina"
-    }
+    },
+    "haptics": "Resposta tátil",
+    "hapticsHint": "Uma pequena vibração ao tocar. Aplica-se a esta conta em todos os dispositivos."
   },
   "CategoryRules": {
     "title": "Regras de Categorização",

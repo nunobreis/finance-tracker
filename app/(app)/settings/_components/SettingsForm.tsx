@@ -12,9 +12,10 @@ const initialState: { error?: string; success?: string } = {}
 type Props = {
   reportingCurrency: string
   locale: string
+  haptics: boolean
 }
 
-export function SettingsForm({ reportingCurrency, locale }: Props) {
+export function SettingsForm({ reportingCurrency, locale, haptics }: Props) {
   const t = useTranslations('Settings')
   const [state, formAction, isPending] = useActionState(saveSettings, initialState)
 
@@ -51,6 +52,15 @@ export function SettingsForm({ reportingCurrency, locale }: Props) {
           <option value="en">{t('languages.en')}</option>
           <option value="pt-PT">{t('languages.pt-PT')}</option>
         </Select>
+
+        <label className="flex cursor-pointer items-center justify-between gap-3">
+          <span className="flex flex-col">
+            <span className="text-body-sm font-semibold text-ink">{t('haptics')}</span>
+            <span className="text-caption text-text-secondary">{t('hapticsHint')}</span>
+          </span>
+          {/* `switch` gives the native iOS toggle; elsewhere it is a checkbox */}
+          <input type="checkbox" {...{ switch: '' }} name="haptics" defaultChecked={haptics} key={String(haptics)} className="h-5 w-5 shrink-0 accent-teal" />
+        </label>
 
         <div className="pt-1">
           <Button type="submit" size="md" disabled={isPending} aria-busy={isPending}>

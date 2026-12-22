@@ -87,9 +87,10 @@ export async function saveSettings(
 
   const reporting_currency = formData.get('reporting_currency') as string
   const locale = formData.get('locale') as string
+  const haptics = formData.get('haptics') === 'on'
 
   const { error } = await supabase.auth.updateUser({
-    data: { reporting_currency, locale },
+    data: { reporting_currency, locale, haptics },
   })
   if (error) return { error: error.message }
 
@@ -100,6 +101,8 @@ export async function saveSettings(
 
   revalidatePath('/settings')
   revalidatePath('/account')
+  // The app layout reads the haptics setting
+  revalidatePath('/', 'layout')
   return { success: 'Settings saved' }
 }
 

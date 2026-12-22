@@ -113,13 +113,17 @@ export function mergePending<T extends Pick<Transaction, 'id' | 'occurred_on'>, 
 // Recurring bills
 // ---------------------------------------------------------------------------
 
+/**
+ * `from` is the due date the user paid. A bill that has already moved on from it
+ * (the server's data arrived) is left alone, so it can't advance twice.
+ */
 export function markBillPaid<T extends { id: string; next_due_on: string; frequency: string }>(
   bills: T[],
-  billId: string,
-): Array<T & { justPaid?: boolean }> {
+  { id, from }: { id: string; from: string },
+): T[] {
   return bills.map(bill =>
-    bill.id === billId
-      ? { ...bill, next_due_on: advanceDueDate(bill.next_due_on, bill.frequency as RecurringFrequency), justPaid: true }
+    bill.id === id && bill.next_due_on === from
+      ? { ...bill, next_due_on: advanceDueDate(from, bill.frequency as RecurringFrequency) }
       : bill,
   )
 }
