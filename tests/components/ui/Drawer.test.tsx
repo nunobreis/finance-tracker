@@ -175,3 +175,69 @@ describe('BottomSheet swipe-down-to-close', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Pointer capture must not swallow clicks inside the sheet
+// ---------------------------------------------------------------------------
+
+describe('BottomSheet pointer capture', () => {
+  // jsdom has no setPointerCapture; install a spy so we can observe when it's called.
+  let capture: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    capture = vi.fn()
+    ;(HTMLElement.prototype as unknown as { setPointerCapture: unknown }).setPointerCapture = capture
+  })
+  afterEach(() => {
+    delete (HTMLElement.prototype as unknown as { setPointerCapture?: unknown }).setPointerCapture
+  })
+
+  function renderSheet(onClose = vi.fn()) {
+    act(() => {
+      root.render(
+        <BottomSheet isOpen={true} onClose={onClose} title="Capture Test">
+          <button type="button">Inner action</button>
+        </BottomSheet>
+      )
+    })
+    return onClose
+  }
+
+  it('does not capture the pointer when pressing the close button, so its click lands', () => {
+    const onClose = renderSheet()
+    const close = container.querySelector('[data-close-sheet]') as HTMLElement
+    act(() => {
+      pointerDown(close, 100)
+      pointerUp(close, 100)
+      close.click()
+    })
+    expect(capture).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not capture the pointer on a plain tap of a control inside the body', () => {
+    renderSheet()
+    const inner = container.querySelector('button:not([data-close-sheet])') as HTMLElement
+    act(() => {
+      pointerDown(inner, 100)
+      pointerMove(inner, 140)
+      pointerUp(inner, 140)
+    })
+    expect(capture).not.toHaveBeenCalled()
+  })
+
+  it('captures the pointer only once a downward drag starts on the handle', () => {
+    renderSheet()
+    const handle = container.querySelector('[data-testid="bottomsheet-handle"]') as HTMLElement
+    act(() => {
+      pointerDown(handle, 100)
+    })
+    expect(capture).not.toHaveBeenCalled()
+    act(() => {
+      pointerMove(handle, 140)
+    })
+    expect(capture).toHaveBeenCalledTimes(1)
+    act(() => {
+      pointerUp(handle, 140)
+    })
+  })
+})

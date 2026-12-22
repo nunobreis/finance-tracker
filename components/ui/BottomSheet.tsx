@@ -11,6 +11,8 @@ type Props = {
   children: ReactNode
 }
 
+const INTERACTIVE_SELECTOR = 'button, a[href], input, select, textarea, label, [role="button"], [role="tab"]'
+
 /** Clamp a number to [min, max]. */
 function clamp(val: number, min: number, max: number) {
   return Math.max(min, Math.min(max, val))
@@ -129,6 +131,10 @@ export function BottomSheet({ isOpen, onClose, title, cancelLabel = 'Cancel', ch
     if (e.pointerType === 'mouse' && e.button !== 0) return
 
     const target = e.target as HTMLElement
+    // Never start a drag from a control — buttons (close, tabs, submit), fields
+    // and links must receive their own click.
+    if (target.closest(INTERACTIVE_SELECTOR)) return
+
     // Determine if the down started on a grip zone.
     const handle = sheetRef.current?.querySelector<HTMLElement>('[data-testid="bottomsheet-handle"]')
     const header = sheetRef.current?.querySelector<HTMLElement>('[data-testid="bottomsheet-header"]')
@@ -144,13 +150,9 @@ export function BottomSheet({ isOpen, onClose, title, cancelLabel = 'Cancel', ch
       samples: [{ y: e.clientY, t: e.timeStamp }],
       fromGrip,
     }
-
-    // Capture pointer so we keep receiving events even if pointer leaves element.
-    // Guard: jsdom does not implement setPointerCapture.
-    const el = e.currentTarget as HTMLElement
-    if (typeof el.setPointerCapture === 'function') {
-      el.setPointerCapture(e.pointerId)
-    }
+    // Pointer capture is deferred until the drag actually starts (onPointerMove):
+    // capturing on pointerdown retargets the following click to the sheet, so a
+    // plain tap on anything inside it never reaches its own onClick.
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
@@ -175,9 +177,14 @@ export function BottomSheet({ isOpen, onClose, title, cancelLabel = 'Cancel', ch
           return
         }
       }
-      // Activate drag.
+      // Activate drag, and only now capture the pointer so the gesture keeps
+      // tracking if it leaves the sheet. Guard: jsdom has no setPointerCapture.
       drag.active = true
       setIsDragging(true)
+      const el = e.currentTarget as HTMLElement
+      if (typeof el.setPointerCapture === 'function') {
+        el.setPointerCapture(e.pointerId)
+      }
     }
 
     drag.currentY = e.clientY
