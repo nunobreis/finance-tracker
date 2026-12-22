@@ -171,6 +171,20 @@ describe('createTransaction server-side sign validation', () => {
   })
 })
 
+/**
+ * importBatch removes this account's older pending rows after inserting:
+ * from('transactions').delete().eq().eq().like().neq(). Records each filter.
+ */
+const pendingDeleteCalls: Array<[string, ...unknown[]]> = []
+const pendingDeleteMock = vi.fn(() => {
+  const chain = {
+    eq: (...a: unknown[]) => { pendingDeleteCalls.push(['eq', ...a]); return chain },
+    like: (...a: unknown[]) => { pendingDeleteCalls.push(['like', ...a]); return chain },
+    neq: (...a: unknown[]) => { pendingDeleteCalls.push(['neq', ...a]); return Promise.resolve({ error: null }) },
+  }
+  return chain
+})
+
 describe('importBatch filename and metadata', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -178,6 +192,7 @@ describe('importBatch filename and metadata', () => {
   })
 
   it('stores filename on import_batches and returns batchId + autoCategorisedCount', async () => {
+    pendingDeleteCalls.length = 0
     const batchInsertMock = vi.fn(() => ({
       select: () => ({
         single: vi.fn().mockResolvedValue({ data: { id: 'batch-104' }, error: null }),
@@ -213,6 +228,7 @@ describe('importBatch filename and metadata', () => {
       if (table === 'transactions') {
         return {
           insert: txInsertMock,
+          delete: pendingDeleteMock,
           select: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
               eq: vi.fn().mockReturnValue({
@@ -262,6 +278,13 @@ describe('importBatch filename and metadata', () => {
         row_count: 2,
       })
     )
+    // Older pending rows are cleared for this account only, never this batch's own
+    expect(pendingDeleteCalls).toEqual([
+      ['eq', 'account_id', 'acc-1'],
+      ['eq', 'user_id', 'user-1'],
+      ['like', 'external_id', 'pending:%'],
+      ['neq', 'import_batch_id', 'batch-104'],
+    ])
   })
 
   it('when both csvMappedCategory and ruleMatchedCategory resolve, counter does NOT increment (CSV wins, rule does not get credit)', async () => {
@@ -304,6 +327,7 @@ describe('importBatch filename and metadata', () => {
       if (table === 'transactions') {
         return {
           insert: txInsertMock,
+          delete: pendingDeleteMock,
           select: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
               eq: vi.fn().mockReturnValue({
@@ -413,6 +437,7 @@ describe('importBatch filename and metadata', () => {
       if (table === 'transactions') {
         return {
           insert: txInsertMock,
+          delete: pendingDeleteMock,
           select: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
               eq: vi.fn().mockReturnValue({
