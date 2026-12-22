@@ -1,6 +1,11 @@
 'use client'
 
 import { useTranslations, useLocale } from 'next-intl'
+import { useToast } from '@/components/ui/Toast'
+import { runAction } from '@/lib/run-action'
+import { useOptimisticChanges } from '@/lib/use-optimistic-changes'
+import { markBillPaid as applyPaid } from '@/lib/optimistic'
+import { markBillPaid } from './actions'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { resolveCategoryVisual, type IconTone } from '@/components/ui/TransactionRow'
 import { formatMoney, formatDate, cn } from '@/lib/utils'
@@ -35,7 +40,7 @@ const toneClasses: Record<IconTone, string> = {
 }
 
 export function BillsTable({
-  bills,
+  bills: savedBills,
   accounts,
   categories,
   gbpToEur = 1,
@@ -43,6 +48,17 @@ export function BillsTable({
   const t = useTranslations('RecurringBills')
   const tCat = useTranslations('Categories')
   const locale = useLocale()
+  const tToast = useTranslations('Toast')
+  const toast = useToast()
+  const [bills, addPaid] = useOptimisticChanges<Array<RecurringBill & { justPaid?: boolean }>, string>(savedBills, applyPaid)
+
+  // No Retry on failure: paying twice would skip a period
+  async function handlePay(billId: string) {
+    const done = addPaid(billId)
+    const { ok } = await runAction(() => markBillPaid(billId))
+    done()
+    if (!ok) toast.error(tToast('billFailed'))
+  }
 
   if (bills.length === 0) {
     return (
@@ -126,7 +142,7 @@ export function BillsTable({
                   color={statusColor}
                 />
                 <div className="flex items-center gap-1.5">
-                  <MarkPaidButton billId={bill.id} />
+                  <MarkPaidButton paid={!!bill.justPaid} onPay={() => handlePay(bill.id)} />
                   <AddBillDrawer
                     accounts={accounts}
                     categories={categories}
@@ -229,7 +245,7 @@ export function BillsTable({
                   </td>
                   <td className="px-5 py-3.5">
                     <div className="flex items-center justify-end gap-2">
-                      <MarkPaidButton billId={bill.id} />
+                      <MarkPaidButton paid={!!bill.justPaid} onPay={() => handlePay(bill.id)} />
                       <AddBillDrawer
                         accounts={accounts}
                         categories={categories}

@@ -38,6 +38,8 @@ type Props = {
   icon?: LucideIcon
   iconTone?: IconTone
   trailingAction?: ReactNode
+  /** Still being saved: shown dimmed */
+  pending?: boolean
 }
 
 const toneClasses: Record<IconTone, string> = {
@@ -104,13 +106,14 @@ export function TransactionRow({
   icon,
   iconTone,
   trailingAction,
+  pending = false,
 }: Props) {
   const resolved = resolveCategoryVisual(categoryName, categoryKind, isTransfer, isPositive)
   const Icon = icon ?? resolved.icon
   const tone = iconTone ?? resolved.tone
 
   return (
-    <div className="flex w-full items-center gap-3 py-3">
+    <div className={cn('flex w-full items-center gap-3 py-3', pending && 'opacity-60')} data-pending={pending || undefined}>
       <div
         className={cn(
           'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',

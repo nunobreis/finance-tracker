@@ -1,5 +1,6 @@
 'use client'
 
+import { PendingValue } from '@/components/optimistic/PendingValue'
 import { useEffect, useId, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -146,7 +147,7 @@ export function WalletCard({
               'leading-tight font-extrabold tracking-[-0.5px] whitespace-nowrap text-white tabular-nums',
             )}
           >
-            {shown.value}
+            <PendingValue>{shown.value}</PendingValue>
           </span>
           {shown.meta && (
             <span className="truncate text-label font-medium text-glass-60 tabular-nums">{shown.meta}</span>

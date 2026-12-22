@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useTranslations, useLocale } from 'next-intl'
 import { formatMoney, cn } from '@/lib/utils'
+import { PendingValue } from '@/components/optimistic/PendingValue'
 
 type Props = {
   spent: number
@@ -48,7 +49,7 @@ export function SpendingCard({ spent, budgeted, reportingCurrency, periodLabel }
         <>
           <div className="flex items-baseline justify-between lg:justify-start lg:gap-2">
             <span className="text-h1-sm font-extrabold text-ink tabular-nums lg:text-h1">
-              {formatMoney(spent, reportingCurrency, locale)}
+              <PendingValue>{formatMoney(spent, reportingCurrency, locale)}</PendingValue>
             </span>
             <span className="text-caption font-medium text-text-secondary tabular-nums">
               {t('ofBudget', { amount: formatMoney(budgeted, reportingCurrency, locale) })}

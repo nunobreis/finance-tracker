@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -9,78 +9,75 @@ import { addRule, deleteRule, updateRuleCategory } from '../actions'
 import { rerunRules } from '@/app/(app)/transactions/_components/actions'
 import { formatDate } from '@/lib/utils'
 import { getCategoryDisplayName } from '@/lib/categories-utils'
+import { useToast } from '@/components/ui/Toast'
+import { runAction } from '@/lib/run-action'
+import { useOptimisticChanges } from '@/lib/use-optimistic-changes'
+import { applyRuleChange, type RuleRow } from '@/lib/optimistic'
 import type { Category } from '@/types/database'
-
-type RuleRow = {
-  id: string
-  match_text: string
-  match_type: 'equals' | 'contains'
-  category_id: string
-  created_at: string
-  categories: { name: string } | null
-}
 
 type Props = {
   rules: RuleRow[]
   categories: Pick<Category, 'id' | 'name'>[]
 }
 
-export function RulesSection({ rules: initialRules, categories }: Props) {
+export function RulesSection({ rules: savedRules, categories }: Props) {
   const t = useTranslations('CategoryRules')
   const tCat = useTranslations('Categories')
   const locale = useLocale()
 
-  const [rules, setRules] = useState(initialRules)
+  const tToast = useTranslations('Toast')
+  const toast = useToast()
+  const [rules, addChange] = useOptimisticChanges(savedRules, applyRuleChange)
   const [addMatchText, setAddMatchText] = useState('')
   const [addMatchType, setAddMatchType] = useState<'equals' | 'contains'>('equals')
   const [addCategoryId, setAddCategoryId] = useState('')
   const [addStatus, setAddStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-  const [addPending, startAddTransition] = useTransition()
   const [rerunPending, startRerunTransition] = useTransition()
   const [rerunStatus, setRerunStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  useEffect(() => { setRules(initialRules) }, [initialRules])
-
   async function handleDelete(ruleId: string) {
-    const deleted = rules.find(r => r.id === ruleId)
-    if (!deleted) return
-    setRules(prev => prev.filter(r => r.id !== ruleId))
-    const result = await deleteRule(ruleId)
-    if (result.error) {
-      setRules(prev =>
-        [...prev, deleted].sort(
-          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        )
-      )
-    }
+    const done = addChange({ type: 'delete', id: ruleId })
+    const { ok } = await runAction(() => deleteRule(ruleId))
+    done()
+    if (!ok) toast.error(tToast('ruleDeleteFailed'))
   }
 
-  async function handleUpdateCategory(ruleId: string, newCategoryId: string) {
-    const originalRule = rules.find(r => r.id === ruleId)
-    if (!originalRule) return
-    const newCategoryName = categories.find(c => c.id === newCategoryId)?.name ?? ''
-    setRules(prev =>
-      prev.map(r =>
-        r.id === ruleId ? { ...r, category_id: newCategoryId, categories: { name: newCategoryName } } : r
-      )
-    )
-    const result = await updateRuleCategory(ruleId, newCategoryId)
-    if (result.error) {
-      setRules(prev => prev.map(r => (r.id === ruleId ? originalRule : r)))
-    }
+  async function handleUpdateCategory(ruleId: string, categoryId: string) {
+    const categoryName = categories.find(c => c.id === categoryId)?.name ?? ''
+    const done = addChange({ type: 'category', id: ruleId, categoryId, categoryName })
+    const { ok } = await runAction(() => updateRuleCategory(ruleId, categoryId))
+    done()
+    if (!ok) toast.error(tToast('ruleUpdateFailed'))
   }
 
-  function handleAdd() {
-    if (!addMatchText.trim() || !addCategoryId) return
-    startAddTransition(async () => {
-      const result = await addRule(addMatchText.trim(), addMatchType, addCategoryId)
-      if (result.error) {
-        setAddStatus({ type: 'error', text: result.error })
-      } else {
-        setAddMatchText('')
-        setAddStatus({ type: 'success', text: t('saved') })
-      }
+  async function handleAdd() {
+    const matchText = addMatchText.trim()
+    const categoryId = addCategoryId
+    const matchType = addMatchType
+    if (!matchText || !categoryId) return
+    setAddMatchText('')
+    setAddStatus(null)
+    const done = addChange({
+      type: 'add',
+      rule: {
+        id: `pending-${matchType}-${matchText}`,
+        match_text: matchText,
+        match_type: matchType,
+        category_id: categoryId,
+        categories: { name: categories.find(c => c.id === categoryId)?.name ?? '' },
+        created_at: new Date().toISOString(),
+        pending: true,
+      },
     })
+    const { ok } = await runAction(() => addRule(matchText, matchType, categoryId))
+    done()
+    if (ok) {
+      setAddStatus({ type: 'success', text: t('saved') })
+    } else {
+      // Put the text back unless something new has been typed
+      setAddMatchText(current => current || matchText)
+      toast.error(tToast('ruleAddFailed'))
+    }
   }
 
   function handleRerun() {
@@ -141,7 +138,7 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
       ) : (
         <div className="flex flex-col gap-3 lg:hidden">
           {rules.map(rule => (
-            <div key={rule.id} className="rounded-xl bg-canvas px-4 py-3">
+            <div key={rule.id} className={`rounded-xl bg-canvas px-4 py-3 ${rule.pending ? 'opacity-60' : ''}`}>
               <div className="mb-2 flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-body-sm font-semibold text-ink">
@@ -153,6 +150,7 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
                 </div>
                 <button
                   onClick={() => handleDelete(rule.id)}
+                  disabled={rule.pending}
                   aria-label={t('deleteRule')}
                   className="shrink-0 rounded-lg p-1 text-text-secondary hover:bg-negative/10 hover:text-negative transition-colors"
                 >
@@ -162,6 +160,7 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
               <select
                 value={rule.category_id}
                 onChange={e => handleUpdateCategory(rule.id, e.target.value)}
+                disabled={rule.pending}
                 aria-label={t('targetCategory')}
                 className="w-full rounded-lg border border-separator bg-surface px-3 py-1.5 text-body-sm text-ink outline-none focus:border-teal"
               >
@@ -192,7 +191,7 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
               </thead>
               <tbody className="divide-y divide-separator/50">
                 {rules.map(rule => (
-                  <tr key={rule.id} className="transition-colors hover:bg-row-hover">
+                  <tr key={rule.id} className={`transition-colors hover:bg-row-hover ${rule.pending ? 'opacity-60' : ''}`}>
                     <td className="py-3 pr-4 font-medium text-ink">{rule.match_text}</td>
                     <td className="py-3 pr-4">
                       <span className="rounded-full bg-teal-tint px-2.5 py-0.5 text-label font-medium text-teal">
@@ -203,6 +202,7 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
                       <select
                         value={rule.category_id}
                         onChange={e => handleUpdateCategory(rule.id, e.target.value)}
+                        disabled={rule.pending}
                         aria-label={t('targetCategory')}
                         className="rounded-lg border border-separator bg-canvas px-2.5 py-1.5 text-body-sm text-ink outline-none focus:border-teal"
                       >
@@ -217,6 +217,7 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
                     <td className="py-3">
                       <button
                         onClick={() => handleDelete(rule.id)}
+                        disabled={rule.pending}
                         aria-label={t('deleteRule')}
                         className="rounded-lg p-1.5 text-text-secondary hover:bg-negative/10 hover:text-negative transition-colors"
                       >
@@ -265,11 +266,10 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
             </Select>
             <Button
               onClick={handleAdd}
-              disabled={addPending || !addMatchText.trim() || !addCategoryId}
+              disabled={!addMatchText.trim() || !addCategoryId}
               size="md"
             >
-              {addPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {t('addRule')}
+                {t('addRule')}
             </Button>
           </div>
           {addStatus && (
@@ -323,10 +323,9 @@ export function RulesSection({ rules: initialRules, categories }: Props) {
           </div>
           <Button
             onClick={handleAdd}
-            disabled={addPending || !addMatchText.trim() || !addCategoryId}
+            disabled={!addMatchText.trim() || !addCategoryId}
             fullWidth
           >
-            {addPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {t('addRule')}
           </Button>
           {addStatus && (

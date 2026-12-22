@@ -50,7 +50,7 @@ export async function RecentTransactionsSection({ asOf }: { asOf: string }) {
     getCategories(),
     getAccounts(),
   ])
-  return <RecentTransactionsPanel transactions={transactions} categories={categories} accounts={accounts} />
+  return <RecentTransactionsPanel transactions={transactions} categories={categories} accounts={accounts} asOf={asOf} />
 }
 
 export async function UpcomingBillsSection({ today }: { today: string }) {

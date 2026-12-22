@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { formatMoney, formatMonthYear } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { deleteImportBatch } from './actions'
+import { PendingValue } from '@/components/optimistic/PendingValue'
 import type { Transaction, Category } from '@/types/database'
 
 type LatestBatch = {
@@ -51,7 +52,7 @@ function SummaryCard({
       <span className="text-caption font-semibold text-text-secondary uppercase tracking-wide">{label}</span>
       {value && (
         <span className={`text-h2 font-extrabold tabular-nums ${valueClass ?? 'text-ink'}`}>
-          {value}
+          <PendingValue>{value}</PendingValue>
         </span>
       )}
       {subtitle && <span className="text-caption text-text-secondary">{subtitle}</span>}

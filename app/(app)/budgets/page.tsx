@@ -10,6 +10,7 @@ import { BudgetVarianceWidget } from './_components/BudgetVarianceWidget'
 import { AddBudgetDrawer } from './_components/AddBudgetDrawer'
 import { getTranslations, getLocale } from 'next-intl/server'
 import { formatMoney, formatMonthYear } from '@/lib/utils'
+import { PendingValue } from '@/components/optimistic/PendingValue'
 
 function getPeriodBounds(yearMonth: string) {
   const [year, month] = yearMonth.split('-').map(Number)
@@ -100,11 +101,11 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
       eyebrow={t('monthlyBudgetSubtitle', { month: currentData.label })}
       metric={
         <div className="flex items-baseline gap-2">
-          <span>
+          <PendingValue>
             {formatMoney(totalSpent * reportingRate, reportingCurrency, locale)}
-          </span>
+          </PendingValue>
           <span className="text-body font-semibold text-glass-70">
-            / {formatMoney(totalBudgeted * reportingRate, reportingCurrency, locale)}
+            / <PendingValue>{formatMoney(totalBudgeted * reportingRate, reportingCurrency, locale)}</PendingValue>
           </span>
         </div>
       }

@@ -11,6 +11,7 @@ import { AddHoldingDrawer } from './_components/AddHoldingDrawer'
 import { RefreshPricesButton } from './_components/RefreshPricesButton'
 import { getTranslations, getLocale } from 'next-intl/server'
 import { formatMoney, formatDate } from '@/lib/utils'
+import { PendingValue } from '@/components/optimistic/PendingValue'
 
 export default async function InvestmentsPage() {
   const supabase = await createClient()
@@ -93,11 +94,9 @@ export default async function InvestmentsPage() {
       title={t('title')}
       subNav={<WealthNav />}
       eyebrow={t('portfolioValueIn', { currency: reportingCurrency })}
-      metric={formatMoney(
-        totalValueEur * reportingRate,
-        reportingCurrency,
-        locale
-      )}
+      metric={
+        <PendingValue>{formatMoney(totalValueEur * reportingRate, reportingCurrency, locale)}</PendingValue>
+      }
       subtitle={`${t('totalReturnSubtitle', {
         pnl: formatMoney(
           totalPnlEur * reportingRate,
