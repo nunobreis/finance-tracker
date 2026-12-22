@@ -6,6 +6,8 @@ import { resolveCategoryVisual, type IconTone } from '@/components/ui/Transactio
 import { formatMoney, cn } from '@/lib/utils'
 import { AddBudgetDrawer } from './AddBudgetDrawer'
 import { getCategoryDisplayName } from '@/lib/categories-utils'
+import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
+import { applyBudgets } from '@/lib/optimistic'
 import type { BudgetRow } from '@/lib/budgets'
 import type { Category } from '@/types/database'
 
@@ -28,7 +30,7 @@ const toneClasses: Record<IconTone, string> = {
 }
 
 export function BudgetTable({
-  rows,
+  rows: serverRows,
   categories,
   currentMonth,
   reportingCurrency,
@@ -37,6 +39,10 @@ export function BudgetTable({
   const t = useTranslations('Budgets')
   const tCat = useTranslations('Categories')
   const locale = useLocale()
+  const { budgets } = useOptimisticStore()
+  // A new budget slots in by size, the order the server uses
+  const changed = applyBudgets(serverRows, budgets, categories, currentMonth)
+  const rows = changed === serverRows ? serverRows : [...changed].sort((a, b) => b.budgetEur - a.budgetEur)
 
   if (rows.length === 0) {
     return (

@@ -42,7 +42,7 @@ type Props = {
 /**
  * Client shell that owns the rerunRules state and passes the handler
  * down to both TransactionFilters (button placement) and TransactionTable
- * (status toast + category override reset after bulk re-run).
+ * (status toast).
  */
 export function TransactionSection({
   accounts,
@@ -106,6 +106,8 @@ export function TransactionSection({
         latestBatch={latestBatch}
         externalBulkStatus={bulkStatus}
         onClearExternalBulkStatus={() => setBulkStatus(null)}
+        filters={{ from: currentFrom, to: currentTo, account: currentAccount, category: currentCategory, q: currentQ }}
+        accounts={accounts}
       />
     </>
   )

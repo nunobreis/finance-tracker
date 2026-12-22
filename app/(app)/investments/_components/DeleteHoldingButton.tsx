@@ -2,16 +2,14 @@
 
 import { Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { deleteHolding } from '../actions'
 
-type Props = { holdingId: string }
+type Props = { onDelete: () => void }
 
-export function DeleteHoldingButton({ holdingId }: Props) {
+export function DeleteHoldingButton({ onDelete }: Props) {
   const t = useTranslations('Investments')
 
-  async function handleDelete() {
-    if (!confirm(t('deleteConfirm'))) return
-    await deleteHolding(holdingId)
+  function handleDelete() {
+    if (confirm(t('deleteConfirm'))) onDelete()
   }
 
   return (

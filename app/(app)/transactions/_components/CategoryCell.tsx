@@ -2,45 +2,26 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { setTransactionCategory } from './actions'
-import type { SetCategoryResult } from './actions'
 import type { Category } from '@/types/database'
-import { matchTarget as computeMatchTarget } from '@/lib/category-rules'
 import { getCategoryDisplayName } from '@/lib/categories-utils'
 
 type Props = {
-  txId: string
-  merchant: string | null
-  description: string | null
   categoryId: string | null
   categoryName: string | null
   categories: Pick<Category, 'id' | 'name'>[]
-  onOptimisticUpdate: (txId: string, categoryId: string | null) => void
-  onSaved: (newCategoryId: string | null, result: SetCategoryResult) => void
+  onChange: (categoryId: string | null) => void
   onEditStart: () => void
 }
 
-export function CategoryCell({
-  txId,
-  merchant,
-  description,
-  categoryId,
-  categoryName,
-  categories,
-  onOptimisticUpdate,
-  onSaved,
-  onEditStart,
-}: Props) {
+export function CategoryCell({ categoryId, categoryName, categories, onChange, onEditStart }: Props) {
   const t = useTranslations('Transactions')
   const tCat = useTranslations('Categories')
   const [editing, setEditing] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [localError, setLocalError] = useState<string | null>(null)
 
   if (!editing) {
     return (
       <button
-        onClick={() => { onEditStart(); setEditing(true); setLocalError(null) }}
+        onClick={() => { onEditStart(); setEditing(true) }}
         className={
           categoryName
             ? 'inline-flex items-center gap-1 rounded-full bg-separator-subtle px-3 py-1 text-caption font-semibold text-ink hover:bg-teal-tint hover:text-teal transition-colors'
@@ -53,46 +34,18 @@ export function CategoryCell({
     )
   }
 
-  async function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
-    const newId = e.target.value || null
-    const originalId = categoryId
-    const matchText = computeMatchTarget({ merchant, description }) ?? ''
-
-    setLocalError(null)
-    setPending(true)
-    onOptimisticUpdate(txId, newId)
-
-    const result = await setTransactionCategory(txId, newId, matchText)
-
-    setPending(false)
-
-    if (result.error || !result.data) {
-      onOptimisticUpdate(txId, originalId)
-      setLocalError(result.error ?? 'Error')
-      return
-    }
-
-    setEditing(false)
-    onSaved(newId, result.data)
-  }
-
   return (
-    <div className="flex flex-col gap-1">
-      <select
-        autoFocus
-        defaultValue={categoryId ?? ''}
-        onChange={handleChange}
-        disabled={pending}
-        className="rounded-full border border-teal bg-surface px-3 py-1 text-caption font-semibold text-ink outline-none disabled:opacity-60"
-      >
-        <option value="">{t('form.noCategory')}</option>
-        {categories.map(cat => (
-          <option key={cat.id} value={cat.id}>{getCategoryDisplayName(cat, tCat)}</option>
-        ))}
-      </select>
-      {localError && (
-        <span className="text-caption text-negative">{localError}</span>
-      )}
-    </div>
+    <select
+      autoFocus
+      defaultValue={categoryId ?? ''}
+      onChange={e => { setEditing(false); onChange(e.target.value || null) }}
+      onBlur={() => setEditing(false)}
+      className="rounded-full border border-teal bg-surface px-3 py-1 text-caption font-semibold text-ink outline-none"
+    >
+      <option value="">{t('form.noCategory')}</option>
+      {categories.map(cat => (
+        <option key={cat.id} value={cat.id}>{getCategoryDisplayName(cat, tCat)}</option>
+      ))}
+    </select>
   )
 }

@@ -62,8 +62,8 @@ describe('createTransaction server-side sign validation', () => {
   })
 
   it('accepts negative amount when tx_type is expense', async () => {
-    const insertMock = vi.fn().mockResolvedValue({ error: null })
-    mockFrom.mockReturnValue({ insert: insertMock })
+    const upsertMock = vi.fn().mockResolvedValue({ error: null })
+    mockFrom.mockReturnValue({ upsert: upsertMock })
 
     const res = await createTransaction(
       {},
@@ -78,13 +78,14 @@ describe('createTransaction server-side sign validation', () => {
     )
     expect(res.error).toBeUndefined()
     expect(res.success).toBe(true)
-    expect(insertMock).toHaveBeenCalledWith(
+    expect(upsertMock).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: 'user-1',
         account_id: 'acc-1',
         amount: -25.5,
         is_transfer: false,
-      })
+      }),
+      { onConflict: 'id', ignoreDuplicates: true }
     )
   })
 
@@ -104,8 +105,8 @@ describe('createTransaction server-side sign validation', () => {
   })
 
   it('accepts positive amount when tx_type is income', async () => {
-    const insertMock = vi.fn().mockResolvedValue({ error: null })
-    mockFrom.mockReturnValue({ insert: insertMock })
+    const upsertMock = vi.fn().mockResolvedValue({ error: null })
+    mockFrom.mockReturnValue({ upsert: upsertMock })
 
     const res = await createTransaction(
       {},
@@ -120,41 +121,35 @@ describe('createTransaction server-side sign validation', () => {
     )
     expect(res.error).toBeUndefined()
     expect(res.success).toBe(true)
-    expect(insertMock).toHaveBeenCalledWith(
+    expect(upsertMock).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: 'user-1',
         account_id: 'acc-1',
         amount: 2400,
         is_transfer: false,
-      })
+      }),
+      { onConflict: 'id', ignoreDuplicates: true }
     )
   })
 
   it('creates linked debit and credit rows for transfers', async () => {
-    const insertSingleMock = vi
-      .fn()
-      .mockResolvedValueOnce({ data: { id: 'tx-debit' }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'tx-credit' }, error: null })
-
-    // .eq is chained twice: .eq('id', debit.id).eq('user_id', user.id)
-    // The final .eq must return the resolved promise; intermediate .eq returns the same chainable object.
+    const upsertMock = vi.fn().mockResolvedValue({ error: null })
+    // .eq is chained twice: .eq('id', debitId).eq('user_id', user.id)
     const updateChain: Record<string, unknown> = {}
-    const updateEqMock = vi.fn((col: string) => {
-      if (col === 'id') return updateChain  // first .eq — return chainable
-      return Promise.resolve({ error: null }) // second .eq — resolve
-    })
+    const updateEqMock = vi.fn((col: string) =>
+      col === 'id' ? updateChain : Promise.resolve({ error: null }),
+    )
     updateChain.eq = updateEqMock
+    const updateMock = vi.fn(() => updateChain)
+    mockFrom.mockReturnValue({ upsert: upsertMock, update: updateMock })
 
-    mockFrom.mockReturnValue({
-      insert: vi.fn(() => ({
-        select: () => ({ single: insertSingleMock }),
-      })),
-      update: vi.fn(() => updateChain),
-    })
-
+    const debitId = '11111111-1111-4111-8111-111111111111'
+    const creditId = '22222222-2222-4222-8222-222222222222'
     const res = await createTransaction(
       {},
       buildFormData({
+        id: debitId,
+        pair_id: creditId,
         tx_type: 'transfer',
         is_transfer: 'on',
         account_id: 'acc-1',
@@ -166,8 +161,27 @@ describe('createTransaction server-side sign validation', () => {
     )
     expect(res.error).toBeUndefined()
     expect(res.success).toBe(true)
-    expect(insertSingleMock).toHaveBeenCalledTimes(2)
-    expect(updateEqMock).toHaveBeenCalledWith('id', 'tx-debit')
+    expect(upsertMock.mock.calls.map(c => [c[0].id, c[0].amount, c[0].account_id])).toEqual([
+      [debitId, -500, 'acc-1'],
+      [creditId, 500, 'acc-2'],
+    ])
+    expect(updateMock).toHaveBeenCalledWith({ transfer_pair_id: creditId })
+    expect(updateEqMock).toHaveBeenCalledWith('id', debitId)
+  })
+
+  it('stores the id the client chose, and ignores a repeat of it', async () => {
+    const upsertMock = vi.fn().mockResolvedValue({ error: null })
+    mockFrom.mockReturnValue({ upsert: upsertMock })
+    const id = '33333333-3333-4333-8333-333333333333'
+    const fields = { id, tx_type: 'expense', account_id: 'acc-1', occurred_on: '2026-11-06', amount: '-1', currency: 'EUR' }
+
+    await createTransaction({}, buildFormData(fields))
+    await createTransaction({}, buildFormData(fields))
+
+    for (const [row, options] of upsertMock.mock.calls) {
+      expect(row.id).toBe(id)
+      expect(options).toEqual({ onConflict: 'id', ignoreDuplicates: true })
+    }
   })
 })
 

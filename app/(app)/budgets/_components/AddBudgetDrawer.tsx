@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useActionState } from 'react'
+import { useState } from 'react'
 import { Plus, Pencil } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Drawer } from '@/components/ui/Drawer'
 import { Input, Select } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
-import { upsertBudget } from './actions'
+import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
 import { getCategoryDisplayName } from '@/lib/categories-utils'
 import type { Category } from '@/types/database'
 
@@ -18,8 +18,6 @@ type Props = {
   trigger?: 'button' | 'icon'
 }
 
-const initialState: { error?: string } = {}
-
 export function AddBudgetDrawer({
   categories,
   currentMonth,
@@ -30,7 +28,15 @@ export function AddBudgetDrawer({
   const t = useTranslations('Budgets')
   const tCat = useTranslations('Categories')
   const [isOpen, setIsOpen] = useState(false)
-  const [state, formAction] = useActionState(upsertBudget, initialState)
+  const { saveBudget } = useOptimisticStore()
+
+  // onSubmit, not the form's `action`: that runs as a transition and would hold
+  // the sheet open until the save finished
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    saveBudget(new FormData(e.currentTarget))
+    setIsOpen(false)
+  }
 
   const expenseCategories = categories.filter(c => c.kind === 'expense')
 
@@ -61,12 +67,7 @@ export function AddBudgetDrawer({
         onClose={() => setIsOpen(false)}
         title={prefillAmount !== undefined ? t('editBudget') : t('setCategoryBudget')}
       >
-        {state?.error && (
-          <div className="mb-4 rounded-xl bg-negative-tint px-4 py-3 text-caption font-medium text-negative">
-            {state.error}
-          </div>
-        )}
-        <form action={formAction} className="flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
           <Select
             name="category_id"
             required

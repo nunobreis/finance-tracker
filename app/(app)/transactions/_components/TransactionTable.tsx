@@ -7,12 +7,17 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Button } from '@/components/ui/Button'
 import { TransactionRow, resolveCategoryVisual } from '@/components/ui/TransactionRow'
 import { CategoryCell } from './CategoryCell'
-import { createCategoryRule, deleteImportBatch, setTransactionIsTransfer } from './actions'
+import { createCategoryRule, deleteImportBatch, setTransactionCategory, setTransactionIsTransfer } from './actions'
 import type { SetCategoryResult } from './actions'
 import type { Transaction, Account, Category, CategoryRule } from '@/types/database'
 import { formatDate, formatMoney, shouldShowDescription } from '@/lib/utils'
-import { findMatchingRule } from '@/lib/category-rules'
+import { findMatchingRule, matchTarget } from '@/lib/category-rules'
 import { getCategoryDisplayName } from '@/lib/categories-utils'
+import { useToast } from '@/components/ui/Toast'
+import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
+import { runAction } from '@/lib/run-action'
+import { useOptimisticChanges } from '@/lib/use-optimistic-changes'
+import { applyTransactionPatch, matchesFilters, mergePending, type ListFilters } from '@/lib/optimistic'
 
 type TxWithRelations = Transaction & {
   accounts: Pick<Account, 'name'> | null
@@ -47,6 +52,9 @@ type Props = {
   /** Status from an external bulk re-run (owned by TransactionSection) */
   externalBulkStatus?: { type: 'success' | 'error'; text: string } | null
   onClearExternalBulkStatus?: () => void
+  /** Used to place rows that are still saving */
+  filters?: ListFilters
+  accounts?: Pick<Account, 'id' | 'name'>[]
 }
 
 /** Compute the IRS / Rule Status cell content for a transaction */
@@ -112,27 +120,31 @@ export function TransactionTable({
   latestBatch,
   externalBulkStatus,
   onClearExternalBulkStatus,
+  filters = {},
+  accounts = [],
 }: Props) {
   const tTx = useTranslations('Transactions')
   const tCR = useTranslations('CategoryRules')
   const tCat = useTranslations('Categories')
   const tCommon = useTranslations('Common')
+  const tToast = useTranslations('Toast')
+  const toast = useToast()
+  const { transactions: pendingRows, markTotalsPending } = useOptimisticStore()
 
   const [prompt, setPrompt] = useState<Prompt | null>(null)
-  const [categoryOverrides, setCategoryOverrides] = useState<Record<string, string | null>>({})
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [rulePending, startRuleTransition] = useTransition()
   const [batchConfirm, setBatchConfirm] = useState(false)
   const [batchPending, startBatchTransition] = useTransition()
-  const [transferOverrides, setTransferOverrides] = useState<Record<string, boolean>>({})
-  const [pendingTransferId, setPendingTransferId] = useState<string | null>(null)
-
-  // Clear category overrides when a bulk re-run completes from the section wrapper
-  useEffect(() => {
-    if (externalBulkStatus?.type === 'success') {
-      setCategoryOverrides({})
-    }
-  }, [externalBulkStatus])
+  const [patchedRows, addPatch] = useOptimisticChanges(transactions, applyTransactionPatch<TxWithRelations>)
+  const rows = mergePending(
+    patchedRows,
+    pendingRows
+      .filter(p => matchesFilters(p, filters))
+      .map(p => ({ ...p, accounts: accounts.find(a => a.id === p.account_id) ?? null, categories: null })),
+  )
+  const pendingIds = new Set(pendingRows.map(p => p.id))
+  const isSaving = (id: string) => pendingIds.has(id) && !transactions.some(t => t.id === id)
 
   useEffect(() => {
     if (!statusMessage) return
@@ -145,18 +157,6 @@ export function TransactionTable({
     const id = setTimeout(() => onClearExternalBulkStatus?.(), 4000)
     return () => clearTimeout(id)
   }, [externalBulkStatus, onClearExternalBulkStatus])
-
-  if (transactions.length === 0) {
-    return (
-      <div className="flex h-40 items-center justify-center rounded-2xl border border-separator bg-surface text-body-sm text-text-secondary">
-        {tTx('noTransactions')}
-      </div>
-    )
-  }
-
-  function handleOptimisticUpdate(txId: string, newCategoryId: string | null) {
-    setCategoryOverrides(prev => ({ ...prev, [txId]: newCategoryId }))
-  }
 
   function handleSaved(txId: string, newCategoryId: string | null, result: SetCategoryResult) {
     if (!newCategoryId || !result.matchText) {
@@ -189,7 +189,6 @@ export function TransactionTable({
         setStatusMessage({ type: 'error', text: tCR('error') })
         return
       }
-      setCategoryOverrides({})
       setPrompt(null)
       const msgKey = result.wasUpdate ? 'prompt.ruleUpdated' : 'prompt.ruleCreated'
       setStatusMessage({ type: 'success', text: tCR(msgKey, { count: result.backfillCount }) })
@@ -211,37 +210,37 @@ export function TransactionTable({
     })
   }
 
-  function getEffectiveIsTransfer(tx: TxWithRelations): boolean {
-    return tx.id in transferOverrides ? transferOverrides[tx.id] : tx.is_transfer
+  async function handleChangeCategory(tx: TxWithRelations, categoryId: string | null) {
+    setPrompt(null)
+    const done = addPatch({ type: 'category', id: tx.id, categoryId })
+    const totalsDone = markTotalsPending()
+    const outcome = await runAction(() => setTransactionCategory(tx.id, categoryId, matchTarget(tx) ?? ''))
+    done()
+    totalsDone()
+    if (!outcome.ok || !outcome.result.data) {
+      toast.error(tToast('categoryFailed'))
+      return
+    }
+    handleSaved(tx.id, categoryId, outcome.result.data)
   }
 
-  function handleToggleTransfer(txId: string, currentIsTransfer: boolean) {
+  async function handleToggleTransfer(txId: string, currentIsTransfer: boolean) {
     const next = !currentIsTransfer
-    setTransferOverrides(prev => ({ ...prev, [txId]: next }))
-    setPendingTransferId(txId)
-    setTransactionIsTransfer(txId, next).then(result => {
-      setPendingTransferId(null)
-      if (result?.error) {
-        setTransferOverrides(prev => ({ ...prev, [txId]: currentIsTransfer }))
-        setStatusMessage({ type: 'error', text: result.error })
-      }
-    })
+    const done = addPatch({ type: 'transfer', id: txId, isTransfer: next })
+    const totalsDone = markTotalsPending()
+    const { ok } = await runAction(() => setTransactionIsTransfer(txId, next))
+    done()
+    totalsDone()
+    if (!ok) toast.error(tToast('transferFailed'))
   }
 
-  function getEffectiveCategoryId(tx: TxWithRelations): string | null {
-    return tx.id in categoryOverrides ? categoryOverrides[tx.id] : tx.category_id
+  function getCategory(tx: TxWithRelations) {
+    return tx.category_id ? categories.find(c => c.id === tx.category_id) ?? null : null
   }
 
-  function getEffectiveCategoryName(tx: TxWithRelations): string | null {
-    const id = getEffectiveCategoryId(tx)
-    if (!id) return null
-    return categories.find(c => c.id === id)?.name ?? tx.categories?.name ?? null
-  }
-
-  function getEffectiveCategory(tx: TxWithRelations) {
-    const id = getEffectiveCategoryId(tx)
-    if (!id) return null
-    return categories.find(c => c.id === id) ?? null
+  function getCategoryName(tx: TxWithRelations): string | null {
+    if (!tx.category_id) return null
+    return getCategory(tx)?.name ?? tx.categories?.name ?? null
   }
 
   function toEur(amount: number, currency: string): number {
@@ -250,7 +249,8 @@ export function TransactionTable({
     return amount
   }
 
-  function PromptBar({ p }: { p: Prompt }) {
+  // A plain render function: as a component it would remount on every render
+  function renderPrompt(p: Prompt) {
     const isUpdate = p.existingRule
     const leadText = isUpdate
       ? tCR('prompt.update', { merchant: p.matchText, category: p.categoryName })
@@ -323,20 +323,37 @@ export function TransactionTable({
     </div>
   ) : null
 
+  // Categorising under the "Uncategorised" filter removes the row; keep the rule offer
+  const orphanPrompt = prompt && !rows.some(tx => tx.id === prompt.txId) ? prompt : null
+
+  if (rows.length === 0) {
+    return (
+      <>
+        {statusToast}
+        {orphanPrompt && renderPrompt(orphanPrompt)}
+        <div className="flex h-40 items-center justify-center rounded-2xl border border-separator bg-surface text-body-sm text-text-secondary">
+          {tTx('noTransactions')}
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       {statusToast}
+
+      {orphanPrompt && renderPrompt(orphanPrompt)}
 
       {mobileBatchBanner}
 
       {/* Mobile card list */}
       <div className="lg:hidden divide-y divide-separator rounded-2xl border border-separator bg-surface overflow-hidden">
-        {transactions.map(tx => {
-          const effectiveIsTransfer = getEffectiveIsTransfer(tx)
+        {rows.map(tx => {
+          const effectiveIsTransfer = tx.is_transfer
           const isPositive   = Number(tx.amount) > 0
-          const effectiveCatId = getEffectiveCategoryId(tx)
-          const effectiveCat   = getEffectiveCategory(tx)
-          const categoryName   = getEffectiveCategoryName(tx)
+          const effectiveCat   = getCategory(tx)
+          const categoryName   = getCategoryName(tx)
+          const saving         = isSaving(tx.id)
           const categoryKind   = effectiveCat?.kind ?? tx.categories?.kind ?? null
           const { icon, tone } = resolveCategoryVisual(categoryName, categoryKind, effectiveIsTransfer, isPositive)
 
@@ -360,25 +377,24 @@ export function TransactionTable({
                   categoryKind={categoryKind}
                   icon={icon}
                   iconTone={tone}
+                  pending={saving}
                   trailingAction={
-                    effectiveIsTransfer ? (
+                    saving ? (
+                      <span className="text-caption font-semibold text-text-secondary">{tCommon('saving')}</span>
+                    ) : effectiveIsTransfer ? (
                       <StatusBadge label={tTx('transferBadge')} color="neutral" />
                     ) : (
                       <CategoryCell
-                        txId={tx.id}
-                        merchant={tx.merchant}
-                        description={tx.description}
-                        categoryId={effectiveCatId}
+                        categoryId={tx.category_id}
                         categoryName={categoryName}
                         categories={categories}
-                        onOptimisticUpdate={handleOptimisticUpdate}
-                        onSaved={(newId, result) => handleSaved(tx.id, newId, result)}
+                        onChange={categoryId => handleChangeCategory(tx, categoryId)}
                         onEditStart={() => setPrompt(null)}
                       />
                     )
                   }
                 />
-                <div className="mb-2 flex items-center gap-2">
+                {!saving && <div className="mb-2 flex items-center gap-2">
                   {tx.import_batch_id == null && !effectiveIsTransfer && (
                     <span className="inline-flex items-center rounded-full bg-separator-subtle px-2 py-0.5 text-caption font-semibold text-text-secondary">
                       {tTx('badges.manual')}
@@ -387,21 +403,17 @@ export function TransactionTable({
                   <button
                     type="button"
                     onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
-                    disabled={pendingTransferId === tx.id}
                     title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
-                    className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold text-text-secondary hover:bg-separator-subtle disabled:opacity-50"
+                    className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold text-text-secondary hover:bg-separator-subtle"
                   >
-                    {pendingTransferId === tx.id
-                      ? <Loader2 size={12} className="animate-spin" aria-hidden />
-                      : <ArrowLeftRight size={12} aria-hidden />
-                    }
+                    <ArrowLeftRight size={12} aria-hidden />
                     {effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
                   </button>
-                </div>
+                </div>}
               </div>
               {prompt?.txId === tx.id && (
                 <div className="border-t border-separator px-4 py-3">
-                  <PromptBar p={prompt} />
+                  {renderPrompt(prompt)}
                 </div>
               )}
             </React.Fragment>
@@ -424,12 +436,12 @@ export function TransactionTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-separator">
-            {transactions.map(tx => {
-              const effectiveIsTransfer = getEffectiveIsTransfer(tx)
+            {rows.map(tx => {
+              const effectiveIsTransfer = tx.is_transfer
               const isPositive       = Number(tx.amount) > 0
-              const effectiveCatId   = getEffectiveCategoryId(tx)
-              const effectiveCat     = getEffectiveCategory(tx)
-              const categoryName     = getEffectiveCategoryName(tx)
+              const effectiveCat     = getCategory(tx)
+              const categoryName     = getCategoryName(tx)
+              const saving           = isSaving(tx.id)
               const categoryKind     = effectiveCat?.kind ?? tx.categories?.kind ?? null
               const { icon: Icon, tone } = resolveCategoryVisual(categoryName, categoryKind, effectiveIsTransfer, isPositive)
 
@@ -439,7 +451,7 @@ export function TransactionTable({
                   ? `≈ ${formatMoney(toEur(Number(tx.amount), tx.currency), 'EUR', locale)}`
                   : undefined
 
-              const irsStatus = computeIrsRuleStatus(tx, effectiveCatId, categories, categoryRules, tTx, tCat)
+              const irsStatus = computeIrsRuleStatus(tx, tx.category_id, categories, categoryRules, tTx, tCat)
 
               const toneColorMap: Record<string, string> = {
                 emerald: 'bg-positive-tint text-positive',
@@ -453,7 +465,7 @@ export function TransactionTable({
 
               return (
                 <React.Fragment key={tx.id}>
-                  <tr className="hover:bg-row-hover">
+                  <tr className={saving ? 'opacity-60' : 'hover:bg-row-hover'} data-pending={saving || undefined}>
                     {/* Date */}
                     <td className="px-4 py-3 text-caption text-text-secondary whitespace-nowrap">
                       {formatDate(tx.occurred_on, locale, { includeYear: true })}
@@ -495,18 +507,16 @@ export function TransactionTable({
 
                     {/* Category */}
                     <td className="px-4 py-3">
-                      {effectiveIsTransfer ? (
+                      {saving ? (
+                        <span className="text-caption font-semibold text-text-secondary">{tCommon('saving')}</span>
+                      ) : effectiveIsTransfer ? (
                         <StatusBadge label={tTx('transferBadge')} color="neutral" />
                       ) : (
                         <CategoryCell
-                          txId={tx.id}
-                          merchant={tx.merchant}
-                          description={tx.description}
-                          categoryId={effectiveCatId}
+                          categoryId={tx.category_id}
                           categoryName={categoryName}
                           categories={categories}
-                          onOptimisticUpdate={handleOptimisticUpdate}
-                          onSaved={(newId, result) => handleSaved(tx.id, newId, result)}
+                          onChange={categoryId => handleChangeCategory(tx, categoryId)}
                           onEditStart={() => setPrompt(null)}
                         />
                       )}
@@ -535,25 +545,23 @@ export function TransactionTable({
 
                     {/* Transfer toggle */}
                     <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
-                        disabled={pendingTransferId === tx.id}
-                        title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
-                        className="inline-flex items-center justify-center rounded-lg p-1.5 text-text-secondary hover:bg-separator-subtle hover:text-ink disabled:opacity-50"
-                      >
-                        {pendingTransferId === tx.id
-                          ? <Loader2 size={14} className="animate-spin" aria-hidden />
-                          : <ArrowLeftRight size={14} aria-hidden />
-                        }
-                      </button>
+                      {!saving && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTransfer(tx.id, effectiveIsTransfer)}
+                          title={effectiveIsTransfer ? tTx('unmarkTransfer') : tTx('markAsTransfer')}
+                          className="inline-flex items-center justify-center rounded-lg p-1.5 text-text-secondary hover:bg-separator-subtle hover:text-ink"
+                        >
+                          <ArrowLeftRight size={14} aria-hidden />
+                        </button>
+                      )}
                     </td>
                   </tr>
 
                   {prompt?.txId === tx.id && (
                     <tr>
                       <td colSpan={7} className="px-4 pb-3 pt-0">
-                        <PromptBar p={prompt} />
+                        {renderPrompt(prompt)}
                       </td>
                     </tr>
                   )}

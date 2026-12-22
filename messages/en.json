@@ -17,7 +17,8 @@
     "seeAll": "See all",
     "asOfLabel": "As of",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "saving": "Saving…"
   },
   "Nav": {
     "dashboard": "Dashboard",
@@ -340,7 +341,8 @@
       "monthly": "Monthly",
       "quarterly": "Quarterly",
       "yearly": "Yearly"
-    }
+    },
+    "paid": "Paid"
   },
   "Investments": {
     "title": "Investments",
@@ -547,5 +549,18 @@
     "rulesCount": "{count, plural, one {# rule} other {# rules}}",
     "targetCategory": "Target category",
     "error": "Something went wrong"
+  },
+  "Toast": {
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "transactionFailed": "Couldn't save the transaction.",
+    "budgetFailed": "Couldn't save the budget.",
+    "categoryFailed": "Couldn't change the category.",
+    "transferFailed": "Couldn't update the transfer flag.",
+    "billFailed": "Couldn't mark the bill as paid.",
+    "holdingDeleteFailed": "Couldn't delete the holding.",
+    "ruleAddFailed": "Couldn't add the rule.",
+    "ruleDeleteFailed": "Couldn't delete the rule.",
+    "ruleUpdateFailed": "Couldn't update the rule."
   }
 }

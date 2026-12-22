@@ -171,7 +171,7 @@ export type Database = {
       }
       transactions: {
         Row: Transaction
-        Insert: Omit<Transaction, 'id' | 'created_at'>
+        Insert: Omit<Transaction, 'id' | 'created_at'> & { id?: string }
         Update: Partial<Omit<Transaction, 'id'>>
         Relationships: []
       }

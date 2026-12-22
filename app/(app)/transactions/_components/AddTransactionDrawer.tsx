@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect, useActionState } from 'react'
+import { useState, useEffect } from 'react'
 import { Plus } from 'lucide-react'
 import { Drawer } from '@/components/ui/Drawer'
 import { Input, Select } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
-import { createTransaction } from './actions'
+import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
+import { newId } from '@/lib/client-id'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import type { Account, Category } from '@/types/database'
@@ -23,7 +24,6 @@ type Props = {
   triggerVariant?: 'primary' | 'glass'
 }
 
-const initialState: { error?: string; success?: boolean } = {}
 const today = () => new Date().toISOString().split('T')[0]
 
 /** IRS deduction label map — factual name only, no percentages */
@@ -72,7 +72,7 @@ export function AddTransactionDrawer({
   const [selectedAccount, setSelectedAccount] = useState(accounts[0]?.id ?? '')
   const [rawAmount, setRawAmount] = useState('')
 
-  const [state, formAction] = useActionState(createTransaction, initialState)
+  const { createTransaction } = useOptimisticStore()
 
   // Sync txType when open state or defaultTransfer changes
   useEffect(() => {
@@ -80,18 +80,6 @@ export function AddTransactionDrawer({
       setTxType(defaultTransfer ? 'transfer' : 'expense')
     }
   }, [open, defaultTransfer])
-
-  // Close automatically on success
-  useEffect(() => {
-    if (state?.success) {
-      if (isControlled) {
-        onOpenChange?.(false)
-      } else {
-        setInternalOpen(false)
-      }
-      setRawAmount('')
-    }
-  }, [state?.success, isControlled, onOpenChange])
 
   function handleClose() {
     if (isControlled) {
@@ -107,6 +95,20 @@ export function AddTransactionDrawer({
     } else {
       setInternalOpen(true)
     }
+  }
+
+  // Close straight away; the row shows as pending while it saves, and a failure
+  // comes back as a toast with Retry
+  // (onSubmit, not the form's `action`: that runs as a transition and would hold
+  // the sheet open until the save finished)
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const formData = new FormData(e.currentTarget)
+    formData.set('id', newId())
+    formData.set('pair_id', newId())
+    createTransaction(formData)
+    handleClose()
+    setRawAmount('')
   }
 
   const selectedCurrency = accounts.find(a => a.id === selectedAccount)?.currency ?? 'EUR'
@@ -147,12 +149,6 @@ export function AddTransactionDrawer({
       )}
 
       <Drawer isOpen={open} onClose={handleClose} title={t('addTransaction')}>
-        {state?.error && (
-          <div className="mb-4 rounded-xl bg-negative-tint px-4 py-3 text-caption font-medium text-negative">
-            {state.error}
-          </div>
-        )}
-
         {/* Segmented type control */}
         <div
           role="radiogroup"
@@ -179,7 +175,7 @@ export function AddTransactionDrawer({
           ))}
         </div>
 
-        <form action={formAction} className="flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
           {/* Hidden fields for server action */}
           <input type="hidden" name="tx_type" value={txType} />
           {txType === 'transfer' && (

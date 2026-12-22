@@ -1,6 +1,12 @@
 'use client'
 
 import { useTranslations, useLocale } from 'next-intl'
+import { useToast } from '@/components/ui/Toast'
+import { useOptimisticStore } from '@/components/optimistic/OptimisticProvider'
+import { runAction } from '@/lib/run-action'
+import { useOptimisticChanges } from '@/lib/use-optimistic-changes'
+import { removeHolding } from '@/lib/optimistic'
+import { deleteHolding } from '../actions'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { formatMoney, cn } from '@/lib/utils'
 import { AddHoldingDrawer } from './AddHoldingDrawer'
@@ -23,7 +29,7 @@ type Props = {
 }
 
 export function HoldingsTable({
-  rows,
+  rows: savedRows,
   accounts,
   reportingCurrency,
   reportingRate,
@@ -31,6 +37,19 @@ export function HoldingsTable({
   const t = useTranslations('Investments')
   const tCommon = useTranslations('Common')
   const locale = useLocale()
+  const tToast = useTranslations('Toast')
+  const toast = useToast()
+  const { markTotalsPending } = useOptimisticStore()
+  const [rows, remove] = useOptimisticChanges(savedRows, removeHolding<HoldingRow>)
+
+  async function handleDelete(holdingId: string) {
+    const done = remove(holdingId)
+    const totalsDone = markTotalsPending()
+    const { ok } = await runAction(() => deleteHolding(holdingId))
+    done()
+    totalsDone()
+    if (!ok) toast.error(tToast('holdingDeleteFailed'))
+  }
 
   if (rows.length === 0) {
     return (
@@ -136,7 +155,7 @@ export function HoldingsTable({
                     prefill={holding}
                     trigger="icon"
                   />
-                  <DeleteHoldingButton holdingId={holding.id} />
+                  <DeleteHoldingButton onDelete={() => handleDelete(holding.id)} />
                 </div>
               </div>
             </div>
@@ -252,7 +271,7 @@ export function HoldingsTable({
                         prefill={holding}
                         trigger="icon"
                       />
-                      <DeleteHoldingButton holdingId={holding.id} />
+                      <DeleteHoldingButton onDelete={() => handleDelete(holding.id)} />
                     </div>
                   </td>
                 </tr>

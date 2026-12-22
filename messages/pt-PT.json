@@ -17,7 +17,8 @@
     "seeAll": "Ver tudo",
     "asOfLabel": "À data de",
     "today": "Hoje",
-    "yesterday": "Ontem"
+    "yesterday": "Ontem",
+    "saving": "A guardar…"
   },
   "Nav": {
     "dashboard": "Painel",
@@ -340,7 +341,8 @@
       "monthly": "Mensal",
       "quarterly": "Trimestral",
       "yearly": "Anual"
-    }
+    },
+    "paid": "Paga"
   },
   "Investments": {
     "title": "Investimentos",
@@ -547,5 +549,18 @@
     "rulesCount": "{count, plural, one {# regra} other {# regras}}",
     "targetCategory": "Categoria de destino",
     "error": "Algo correu mal"
+  },
+  "Toast": {
+    "retry": "Tentar de novo",
+    "dismiss": "Fechar",
+    "transactionFailed": "Não foi possível guardar a transação.",
+    "budgetFailed": "Não foi possível guardar o orçamento.",
+    "categoryFailed": "Não foi possível alterar a categoria.",
+    "transferFailed": "Não foi possível atualizar a transferência.",
+    "billFailed": "Não foi possível marcar a conta como paga.",
+    "holdingDeleteFailed": "Não foi possível eliminar o ativo.",
+    "ruleAddFailed": "Não foi possível adicionar a regra.",
+    "ruleDeleteFailed": "Não foi possível eliminar a regra.",
+    "ruleUpdateFailed": "Não foi possível atualizar a regra."
   }
 }

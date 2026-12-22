@@ -6,6 +6,7 @@ import type { NormalisedRow } from '@/lib/csv/normalize'
 import { PENDING_EXTERNAL_ID_PREFIX } from '@/lib/csv/normalize'
 import { normalise, matchTarget, applyRules } from '@/lib/category-rules'
 import { findTransferPairs } from '@/lib/csv/pair-transfers'
+import { newId, UUID_PATTERN } from '@/lib/client-id'
 
 export type SetCategoryResult = {
   matchText: string
@@ -46,77 +47,63 @@ export async function createTransaction(
     }
   }
 
+  // The client picks the ids so its pending row and the stored row are the same row.
+  // Inserts ignore an id that already exists, so a retry never adds a duplicate.
+  const clientId = (name: string) => {
+    const value = formData.get(name) as string | null
+    return value && UUID_PATTERN.test(value) ? value : newId()
+  }
+  const id = clientId('id')
+  const insertOnce = { onConflict: 'id', ignoreDuplicates: true }
+
+  const shared = {
+    user_id: user.id,
+    occurred_on: formData.get('occurred_on') as string,
+    currency: formData.get('currency') as string,
+    description: (formData.get('description') as string)?.trim() || null,
+    merchant: (formData.get('merchant') as string)?.trim() || null,
+    import_batch_id: null,
+    external_id: null,
+    source: 'manual' as const,
+  }
+
   if (isTransfer && linkedAccountId) {
     // Insert two linked rows atomically
-    const { data: debit, error: debitErr } = await supabase
-      .from('transactions')
-      .insert({
-        user_id: user.id,
-        account_id: accountId,
-        occurred_on: formData.get('occurred_on') as string,
-        amount: -Math.abs(amount),
-        currency: formData.get('currency') as string,
-        description: (formData.get('description') as string)?.trim() || null,
-        merchant: (formData.get('merchant') as string)?.trim() || null,
-        category_id: null,
-        is_transfer: true,
-        transfer_pair_id: null,
-        import_batch_id: null,
-        external_id: null,
-        source: 'manual',
-      })
-      .select('id')
-      .single()
+    const pairId = clientId('pair_id')
+    const { error: debitErr } = await supabase.from('transactions').upsert(
+      { ...shared, id, account_id: accountId, amount: -Math.abs(amount), category_id: null, is_transfer: true, transfer_pair_id: null },
+      insertOnce,
+    )
+    if (debitErr) return { error: debitErr.message }
 
-    if (debitErr || !debit) return { error: debitErr?.message ?? 'Failed to create transfer' }
-
-    const { data: credit, error: creditErr } = await supabase
-      .from('transactions')
-      .insert({
-        user_id: user.id,
-        account_id: linkedAccountId,
-        occurred_on: formData.get('occurred_on') as string,
-        amount: Math.abs(amount),
-        currency: formData.get('currency') as string,
-        description: (formData.get('description') as string)?.trim() || null,
-        merchant: (formData.get('merchant') as string)?.trim() || null,
-        category_id: null,
-        is_transfer: true,
-        transfer_pair_id: debit.id,
-        import_batch_id: null,
-        external_id: null,
-        source: 'manual',
-      })
-      .select('id')
-      .single()
-
-    if (creditErr || !credit) return { error: creditErr?.message ?? 'Failed to create transfer credit' }
+    const { error: creditErr } = await supabase.from('transactions').upsert(
+      { ...shared, id: pairId, account_id: linkedAccountId, amount: Math.abs(amount), category_id: null, is_transfer: true, transfer_pair_id: id },
+      insertOnce,
+    )
+    if (creditErr) return { error: creditErr.message }
 
     // Link debit to credit
     const { error: linkError } = await supabase
       .from('transactions')
-      .update({ transfer_pair_id: credit.id })
-      .eq('id', debit.id)
+      .update({ transfer_pair_id: pairId })
+      .eq('id', id)
       .eq('user_id', user.id)
     if (linkError) {
       return { error: linkError.message }
     }
   } else {
-    const { error } = await supabase.from('transactions').insert({
-      user_id: user.id,
-      account_id: accountId,
-      occurred_on: formData.get('occurred_on') as string,
-      amount,
-      currency: formData.get('currency') as string,
-      description: (formData.get('description') as string)?.trim() || null,
-      merchant: (formData.get('merchant') as string)?.trim() || null,
-      category_id: (formData.get('category_id') as string) || null,
-      is_transfer: false,
-      transfer_pair_id: null,
-      import_batch_id: null,
-      external_id: null,
-      source: 'manual',
-    })
+    const { error } = await supabase.from('transactions').upsert(
+      {
+        ...shared,
+        id,
+        account_id: accountId,
+        amount,
+        category_id: (formData.get('category_id') as string) || null,
+        is_transfer: false,
+        transfer_pair_id: null,
+      },
+      insertOnce,
+    )
     if (error) return { error: error.message }
   }
 
@@ -323,6 +310,11 @@ export async function setTransactionCategory(
     .eq('id', txId)
     .eq('user_id', user.id)
   if (error) return { data: null, error: error.message }
+
+  // Sends the fresh rows and totals back with this response
+  revalidatePath('/transactions')
+  revalidatePath('/dashboard')
+  revalidatePath('/budgets')
 
   if (!matchText) return { data: { matchText: '', matchKey: '', matchCount: 0, existingRule: false } }
 
