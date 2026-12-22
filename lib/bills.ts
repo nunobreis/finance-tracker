@@ -20,12 +20,13 @@ export function advanceDueDate(
   nextDueOn: string,
   frequency: RecurringFrequency
 ): string {
+  // UTC throughout, so the browser and the server agree across clock changes
   const date = new Date(nextDueOn)
   switch (frequency) {
-    case 'weekly':    date.setDate(date.getDate() + 7);         break
-    case 'monthly':   date.setMonth(date.getMonth() + 1);       break
-    case 'quarterly': date.setMonth(date.getMonth() + 3);       break
-    case 'yearly':    date.setFullYear(date.getFullYear() + 1); break
+    case 'weekly':    date.setUTCDate(date.getUTCDate() + 7);         break
+    case 'monthly':   date.setUTCMonth(date.getUTCMonth() + 1);       break
+    case 'quarterly': date.setUTCMonth(date.getUTCMonth() + 3);       break
+    case 'yearly':    date.setUTCFullYear(date.getUTCFullYear() + 1); break
   }
   return date.toISOString().split('T')[0]
 }
